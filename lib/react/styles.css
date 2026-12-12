@@ -1,0 +1,150 @@
+/*
+ * @handijitcom/domain-treasury: the cash and bank screens. Every colour, space and type size is a
+ * token of @handijitcom/design (--hd-*). Import once, after @handijitcom/ui/styles.css and
+ * @handijitcom/app-kit/styles.css.
+ */
+
+/* ---------------------------------------------------------------- Forms */
+
+.hd-treasury-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  min-width: 0;
+}
+
+.hd-treasury-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--hd-space-3);
+  align-items: end;
+}
+
+.hd-treasury-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+  margin: 0;
+  padding: var(--hd-space-3);
+  border: 1px solid var(--hd-border);
+  border-radius: var(--hd-radius-sm);
+}
+
+.hd-treasury-fieldset > legend {
+  padding: 0 var(--hd-space-1);
+  color: var(--hd-text-2);
+  font-size: var(--hd-type-small-size);
+  font-weight: var(--hd-font-weight-semibold);
+}
+
+.hd-treasury-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hd-treasury-footer-total {
+  margin-inline-end: auto;
+  color: var(--hd-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- Figures */
+
+.hd-treasury-numeric,
+.hd-treasury-numeric input,
+.hd-treasury-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.hd-treasury-amount--negative {
+  color: var(--hd-danger-fg);
+}
+
+.hd-treasury-muted {
+  color: var(--hd-text-2);
+}
+
+.hd-treasury-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Screens */
+
+.hd-treasury-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+  align-items: center;
+}
+
+.hd-treasury-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-6);
+  padding: var(--hd-space-2) var(--hd-space-4);
+  border-bottom: 1px solid var(--hd-border);
+}
+
+.hd-treasury-actions {
+  display: inline-flex;
+  gap: var(--hd-space-1);
+}
+
+.hd-treasury-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  max-width: 960px;
+  padding: var(--hd-space-4);
+  border: 1px solid var(--hd-border);
+  border-radius: var(--hd-radius-md);
+  background: var(--hd-bg-surface);
+}
+
+.hd-treasury-count {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--hd-space-2);
+}
+
+.hd-treasury-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--hd-type-small-size);
+}
+
+.hd-treasury-table caption {
+  padding-bottom: var(--hd-space-1);
+  color: var(--hd-text-2);
+  text-align: start;
+}
+
+.hd-treasury-table th,
+.hd-treasury-table td {
+  padding: var(--hd-space-1) var(--hd-space-2);
+  border-bottom: 1px solid var(--hd-border);
+  text-align: start;
+}
+
+.hd-treasury-detail h3 {
+  margin: var(--hd-space-3) 0 var(--hd-space-1);
+  font-size: var(--hd-type-small-size);
+  font-weight: var(--hd-font-weight-semibold);
+}
+
+.hd-treasury-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  margin: 0;
+  padding-inline-start: var(--hd-space-5);
+  color: var(--hd-text);
+  font-size: var(--hd-type-small-size);
+}

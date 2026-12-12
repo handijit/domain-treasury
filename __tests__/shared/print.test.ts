@@ -1,0 +1,236 @@
+import { mergeTexts } from "@handijitcom/app-kit";
+import { describe, expect, test } from "vitest";
+
+import {
+  receiptPrintData,
+  sessionPrintData,
+  TREASURY_TEMPLATE_KEYS,
+  TREASURY_TEXTS,
+  treasuryTemplates,
+} from "../../lib/index";
+import type { ReceiptData, SessionSummary } from "../../lib/index";
+import { renderClosing, renderReceipt } from "../support/print";
+
+const company = {
+  name: "Örnek Ltd.",
+  taxOffice: "Kadıköy",
+  taxNumber: "1000031676",
+};
+
+const receipt: ReceiptData = {
+  kind: "collection",
+  number: "TH-2026-000001",
+  date: "2026-11-12",
+  amount: 123_456 as never,
+  currency: "TRY",
+  rate: 1_000_000 as never,
+  amountBase: 123_456 as never,
+  method: "cheque",
+  accountName: "Merkez kasa",
+  partyName: "Ali <Veli>",
+  description: "Kasım\ntaksidi",
+  documentRef: "FTR-1",
+  cheques: [
+    {
+      kind: "cheque",
+      serialNo: "1001",
+      bankName: null,
+      dueDate: "2026-12-01",
+      amount: 123_456 as never,
+      currency: "TRY",
+    },
+  ],
+  createdBy: "ayse",
+};
+
+const summary = {
+  session: {
+    id: "0193a3c4-7e21-7a3b-9c4d-000000000001",
+    openingDate: "2026-11-12",
+    openedAt: "2026-11-12T06:00:00.000Z",
+    closingDate: "2026-11-12",
+    closedAt: "2026-11-12T15:00:00.000Z",
+    openingCount: 10_000,
+    counted: 15_000,
+    difference: -500,
+    breakdown: [
+      { value: 10_000, count: 1 },
+      { value: 5_000, count: 1 },
+    ],
+    comparisons: [{ label: "Z raporu", expected: 5_500, reported: 5_000 }],
+    note: "eksik",
+    closedBy: "ayse",
+  },
+  account: { name: "Araç 34 ABC 12 kasası", currency: "TRY" },
+  expected: 15_500,
+  totalIn: 6_000,
+  totalOut: 500,
+  byKind: [
+    { kind: "collection", in: 5_500, out: 0 },
+    { kind: "dues", in: 500, out: 0 },
+    { kind: "odd", in: 0, out: 500 },
+  ],
+  byMethod: [],
+  movementCount: 3,
+} as unknown as SessionSummary;
+
+describe("printed through @handijitcom/doc-template", () => {
+  test("the four layouts are installed under their keys on their papers", () => {
+    const templates = treasuryTemplates();
+    expect(
+      Object.values(templates).map((each) => [each.key, each.paper, each.kind])
+    ).toEqual([
+      [TREASURY_TEMPLATE_KEYS.receipt, "A5-landscape", "receipt"],
+      [TREASURY_TEMPLATE_KEYS.receiptRoll, "receipt-80", "receipt"],
+      [TREASURY_TEMPLATE_KEYS.closing, "A4", "report"],
+      [TREASURY_TEMPLATE_KEYS.closingRoll, "receipt-80", "report"],
+    ]);
+    // A program's words reach the headings, written as text.
+    const renamed = treasuryTemplates(
+      mergeTexts(TREASURY_TEXTS, { print: { amount: "Bedel <{{x}}>" } })
+    );
+    expect(renamed.receipt.source).toContain("Bedel &lt;\\{{x}}&gt;");
+  });
+
+  test("a lira receipt prints its words, its cheques and the payer's signature first", () => {
+    const html = renderReceipt(receipt, company);
+    expect(html).toContain("TAHSİLAT MAKBUZU");
+    expect(html).toContain("Ali &lt;Veli&gt;");
+    expect(html).toContain(TREASURY_TEXTS.print.receivedFrom);
+    expect(html).not.toContain("{{");
+    expect(html).toContain("1.234,56");
+    expect(html).toContain("Türk lirası");
+    expect(html).toContain("1001");
+    expect(html).toContain("FTR-1");
+    expect(html.indexOf("Teslim eden")).toBeLessThan(
+      html.indexOf("Teslim alan")
+    );
+    const roll = renderReceipt(receipt, company, "receiptRoll");
+    expect(roll).toContain("01.12.2026");
+    expect(roll).toContain("Kasım");
+  });
+
+  test("a foreign payment prints its rate and lira value, in figures only", () => {
+    const data = receiptPrintData(
+      {
+        ...receipt,
+        kind: "payment",
+        currency: "USD",
+        rate: 41_000_000 as never,
+        amountBase: 5_061_696 as never,
+        method: null,
+        partyName: null,
+        description: null,
+        documentRef: null,
+        cheques: [],
+      },
+      { company }
+    );
+    expect(data).toMatchObject({
+      isLira: false,
+      partyLabel: TREASURY_TEXTS.print.paidTo,
+      method: TREASURY_TEXTS.print.noMethod,
+      firstSign: TREASURY_TEXTS.print.receiver,
+      party: "",
+      printed: "",
+    });
+    const html = renderReceipt(
+      {
+        ...receipt,
+        kind: "payment",
+        currency: "USD",
+        rate: 41_000_000 as never,
+        cheques: [],
+        partyName: null,
+      },
+      company
+    );
+    expect(html).toContain("TEDİYE MAKBUZU");
+    expect(html).toContain("41,0000");
+    expect(html).toContain(TREASURY_TEXTS.print.paidTo);
+    expect(html).not.toContain("Türk lirası");
+    expect(
+      renderReceipt(
+        { ...receipt, currency: "USD", cheques: [] },
+        company,
+        "receiptRoll"
+      )
+    ).toContain(TREASURY_TEXTS.print.baseAmount);
+  });
+
+  test("a closing report prints the shift by kind, the count, the comparisons and the cashier", () => {
+    const data = sessionPrintData(summary, {
+      company,
+      kinds: [
+        {
+          id: "dues",
+          label: "Aidat",
+          sign: "in",
+          manual: true,
+          internal: false,
+        },
+      ],
+    });
+    expect(data.byKind.map((row) => row.label)).toEqual([
+      "Tahsilat",
+      "Aidat",
+      "odd",
+    ]);
+    expect(data.breakdown).toEqual([
+      { value: 10_000, count: 1, total: 10_000 },
+      { value: 5_000, count: 1, total: 5_000 },
+    ]);
+    expect(data.comparisons[0]?.difference).toBe(-500);
+    const html = renderClosing(summary, company, "closing", [
+      { id: "dues", label: "Aidat", sign: "in", manual: true, internal: false },
+    ]);
+    expect(html).toContain("KASA KAPANIŞ TUTANAĞI");
+    expect(html).toContain("Aidat");
+    expect(html).toContain("Z raporu");
+    expect(html).toContain("eksik");
+    expect(html).toContain("ayse");
+    expect(renderClosing(summary, company, "closingRoll")).toContain(
+      "#0193a3c4"
+    );
+    // An open shift: nothing counted yet, so the count is what is expected.
+    const open = sessionPrintData(
+      {
+        ...summary,
+        session: {
+          ...summary.session,
+          closedAt: null,
+          closingDate: null,
+          counted: null,
+          difference: null,
+          breakdown: [],
+          comparisons: [],
+          note: null,
+          closedBy: null,
+        },
+      },
+      { company }
+    );
+    expect(open).toMatchObject({
+      counted: 15_500,
+      difference: 0,
+      note: "",
+      cashier: "",
+      closedAt: null,
+    });
+    const html2 = renderClosing(
+      {
+        ...summary,
+        session: {
+          ...summary.session,
+          closedAt: null,
+          breakdown: [],
+          comparisons: [],
+          note: null,
+          closedBy: null,
+        },
+      },
+      company
+    );
+    expect(html2).not.toContain("Z raporu");
+  });
+});

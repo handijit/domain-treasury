@@ -1,0 +1,381 @@
+import type { TemplateDefinition } from "@handijitcom/doc-template";
+import type { DocumentCompany } from "@handijitcom/document-theme";
+
+import type { ReceiptData, SessionSummary } from "../types/api";
+import type { MovementKindDefinition } from "./constants";
+import { TREASURY_TEXTS } from "./texts";
+import type { TreasuryTexts } from "./texts";
+
+/** The printed layouts: a receipt and a cash closing report, each on a sheet and on a roll. */
+type TreasuryLayout = "receipt" | "receiptRoll" | "closing" | "closingRoll";
+
+/** The key each layout is installed under in the program's template store. */
+const TREASURY_TEMPLATE_KEYS: Readonly<Record<TreasuryLayout, string>> =
+  Object.freeze({
+    receipt: "treasury.receipt",
+    receiptRoll: "treasury.receipt-80",
+    closing: "treasury.closing",
+    closingRoll: "treasury.closing-80",
+  });
+
+/** The business printed at the head of every document: `@handijitcom/document-theme`'s. */
+type PrintCompany = DocumentCompany;
+
+/** What a receipt's templates read (`receiptPrintData`). */
+type ReceiptPrintData = {
+  company: PrintCompany;
+  /** The letterhead's title (the receipt's own: kapora, iade, depozito…) and its number. */
+  document: { title: string; subtitle: string };
+  number: string;
+  /** The pre-printed receipt's series and number, or empty. */
+  printed: string;
+  date: string;
+  /** "Ödeyen" on a receipt, "Alan" on a payment. */
+  partyLabel: string;
+  party: string;
+  amount: number;
+  currency: string;
+  /** True for a lira amount: only then is it written in words. */
+  isLira: boolean;
+  rate: number;
+  amountBase: number;
+  method: string;
+  account: string;
+  description: string;
+  documentRef: string;
+  cheques: {
+    kind: string;
+    serialNo: string;
+    bankName: string;
+    dueDate: string;
+    amount: number;
+    currency: string;
+  }[];
+  /** The two signature boxes: the payer's first. */
+  firstSign: string;
+  secondSign: string;
+};
+
+/** What a closing report's templates read (`sessionPrintData`). */
+type SessionPrintData = {
+  company: PrintCompany;
+  document: { title: string; subtitle: string };
+  account: string;
+  currency: string;
+  session: string;
+  openingDate: string;
+  openedAt: string;
+  closingDate: string | null;
+  closedAt: string | null;
+  openingCount: number;
+  byKind: { label: string; in: number; out: number }[];
+  totalIn: number;
+  totalOut: number;
+  expected: number;
+  counted: number;
+  difference: number;
+  breakdown: { value: number; count: number; total: number }[];
+  comparisons: {
+    label: string;
+    expected: number;
+    reported: number;
+    difference: number;
+  }[];
+  note: string;
+  cashier: string;
+};
+
+/** Options of the print data. */
+type PrintDataOptions = {
+  /** The program's own company (`data_company`), for the letterhead and the footer (D30). */
+  company: PrintCompany;
+  /** Default `TREASURY_TEXTS`. */
+  texts?: TreasuryTexts;
+};
+
+/** The receipt's title: its movement kind's own (kapora, iade…), else tahsilat or tediye. */
+const titleOf = (data: ReceiptData, texts: TreasuryTexts): string =>
+  (data.movementKind == null
+    ? undefined
+    : texts.print.receiptTitles[data.movementKind]) ??
+  (data.kind === "collection"
+    ? texts.print.collectionTitle
+    : texts.print.paymentTitle);
+
+/**
+ * A receipt (`receiptData`'s answer) as the data its templates read: the title by its kind, who
+ * paid or was paid, the method and the cheques in words. Render it with `@handijitcom/doc-template`
+ * under `TREASURY_TEMPLATE_KEYS.receipt` (A5) or `.receiptRoll` (80 mm roll).
+ */
+const receiptPrintData = (
+  data: ReceiptData,
+  { company, texts = TREASURY_TEXTS }: PrintDataOptions
+): ReceiptPrintData => {
+  const p = texts.print;
+  const isCollection = data.kind === "collection";
+  return {
+    company,
+    document: { title: titleOf(data, texts), subtitle: data.number },
+    number: data.number,
+    printed:
+      data.printedSeries == null || data.printedNo == null
+        ? ""
+        : `${data.printedSeries} ${String(data.printedNo)}`,
+    date: data.date,
+    partyLabel: isCollection ? p.receivedFrom : p.paidTo,
+    party: data.partyName ?? "",
+    amount: data.amount,
+    currency: data.currency,
+    isLira: data.currency === "TRY",
+    rate: data.rate,
+    amountBase: data.amountBase,
+    method: data.method === null ? p.noMethod : texts.methods[data.method],
+    account: data.accountName,
+    description: data.description ?? "",
+    documentRef: data.documentRef ?? "",
+    cheques: data.cheques.map((cheque) => ({
+      kind: texts.chequeKinds[cheque.kind],
+      serialNo: cheque.serialNo,
+      bankName: cheque.bankName ?? "",
+      dueDate: cheque.dueDate,
+      amount: cheque.amount,
+      currency: cheque.currency,
+    })),
+    firstSign: isCollection ? p.payer : p.receiver,
+    secondSign: isCollection ? p.receiver : p.payer,
+  };
+};
+
+/**
+ * A shift's closing (`sessionSummary`'s answer) as the data its templates read (kasa kapanış
+ * tutanağı): the register, the opening and closing, the movements by kind, expected against
+ * counted, the count by denomination, the host's comparisons and the note. Render it under
+ * `TREASURY_TEMPLATE_KEYS.closing` (A4) or `.closingRoll` (80 mm roll).
+ */
+const sessionPrintData = (
+  summary: SessionSummary,
+  {
+    company,
+    texts = TREASURY_TEXTS,
+    kinds = [],
+  }: PrintDataOptions & {
+    /** The movement kinds a sector package added (`extraMovementKinds`), for their labels. */
+    kinds?: readonly MovementKindDefinition[];
+  }
+): SessionPrintData => {
+  const { session, account } = summary;
+  const counted = session.counted ?? summary.expected;
+  const kindLabel = (kind: string): string =>
+    texts.movementKinds[kind] ??
+    kinds.find((each) => each.id === kind)?.label ??
+    kind;
+  return {
+    company,
+    document: {
+      title: texts.print.closingTitle,
+      subtitle: account.name,
+    },
+    account: account.name,
+    currency: account.currency,
+    session: `#${session.id.slice(0, 8)}`,
+    openingDate: session.openingDate,
+    openedAt: session.openedAt,
+    closingDate: session.closingDate,
+    closedAt: session.closedAt,
+    openingCount: session.openingCount,
+    byKind: summary.byKind.map((row) => ({
+      label: kindLabel(row.kind),
+      in: row.in,
+      out: row.out,
+    })),
+    totalIn: summary.totalIn,
+    totalOut: summary.totalOut,
+    expected: summary.expected,
+    counted,
+    difference: session.difference ?? counted - summary.expected,
+    breakdown: session.breakdown.map((line) => ({
+      value: line.value,
+      count: line.count,
+      total: line.value * line.count,
+    })),
+    comparisons: session.comparisons.map((line) => ({
+      label: line.label,
+      expected: line.expected,
+      reported: line.reported,
+      difference: line.reported - line.expected,
+    })),
+    note: session.note ?? "",
+    cashier: session.closedBy ?? "",
+  };
+};
+
+// A label goes into the template's text: written as HTML, and never read as a tag of the
+// template language.
+const text = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\{\{/g, "\\{{");
+
+/**
+ * The receipts and the cash closing report for `@handijitcom/doc-template` (the theme's
+ * letterhead, field boxes, tables, totals, signature boxes and footer; no look of their own,
+ * D29), on an A5 sheet or an A4 page and on an 80 mm roll: install them in the program's
+ * template store and render `receiptPrintData` or `sessionPrintData` with them. Their headings
+ * are the texts' (`TREASURY_TEXTS.print` by default); a user may change an installed template
+ * like any other.
+ */
+const treasuryTemplates = (
+  texts: TreasuryTexts = TREASURY_TEXTS
+): Readonly<Record<TreasuryLayout, TemplateDefinition>> => {
+  const p = texts.print;
+  // A box with a label in the template language (`{{partyLabel}}`) or a heading of the texts.
+  const box = (label: string, value: string, span = ""): string =>
+    `<div class="hd-field${span}"><span class="hd-field__label">${label}</span><span class="hd-field__value">${value}</span></div>`;
+  const field = (label: string, value: string, span = ""): string =>
+    box(text(label), value, span);
+  const row = (label: string, value: string): string =>
+    `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
+  const words = `{{#if isLira}}<p class="hd-note">${text(p.amountInWords)}: {{amount | words}}</p>{{/if}}`;
+  const signs = `<div class="hd-signs"><div><span class="hd-sign__title">{{firstSign}}</span></div><div><span class="hd-sign__title">{{secondSign}}</span></div></div>`;
+  const receipt = `{{> letterhead}}
+<div class="hd-boxes">
+${field(p.number, "{{number}}", " hd-field--key")}
+${field(p.date, "{{date | day}}")}
+{{#if printed}}${field(p.printedReceipt, "{{printed}}")}{{/if}}
+${box("{{partyLabel}}", '<span class="hd-text">{{party | default:"–"}}</span>', " hd-field--2")}
+${field(p.amount, "{{amount | money:currency}}", " hd-field--accent")}
+{{#unless isLira}}${field(p.rate, "{{rate | rate}}")}${field(p.baseAmount, "{{amountBase | money}}")}{{/unless}}
+${field(p.method, "{{method}}")}
+${field(p.account, "{{account}}")}
+{{#if documentRef}}${field(p.documentRef, "{{documentRef}}")}{{/if}}
+{{#if description}}${field(p.description, '<span class="hd-text">{{description}}</span>', " hd-field--2")}{{/if}}
+</div>
+${words}
+{{#if cheques}}
+<table class="hd-table">
+<thead><tr><th>${text(p.cheques)}</th><th>${text(p.chequeSerial)}</th><th>${text(p.chequeBank)}</th><th>${text(p.chequeDue)}</th><th class="num">${text(p.amount)}</th></tr></thead>
+<tbody>
+{{#each cheques as cheque}}<tr><td>{{cheque.kind}}</td><td>{{cheque.serialNo}}</td><td>{{cheque.bankName | default:"–"}}</td><td>{{cheque.dueDate | day}}</td><td class="num">{{cheque.amount | money:cheque.currency}}</td></tr>{{/each}}
+</tbody>
+</table>
+{{/if}}
+${signs}
+{{> footer}}`;
+  const receiptRoll = `{{> letterhead}}
+<table class="hd-table">
+<tbody>
+${row(text(p.number), "{{number}}")}
+{{#if printed}}${row(text(p.printedReceipt), "{{printed}}")}{{/if}}
+${row(text(p.date), "{{date | day}}")}
+${row("{{partyLabel}}", '{{party | default:"–"}}')}
+${row(text(p.method), "{{method}}")}
+{{#each cheques as cheque}}${row("{{cheque.serialNo}} {{cheque.dueDate | day}}", "{{cheque.amount | money:cheque.currency}}")}{{/each}}
+</tbody>
+</table>
+<table class="hd-totals">
+<tr><td>${text(p.amount)}</td><td>{{amount | money:currency}}</td></tr>
+{{#unless isLira}}<tr><td>${text(p.baseAmount)}</td><td>{{amountBase | money}}</td></tr>{{/unless}}
+</table>
+${words}
+{{#if description}}<p class="hd-note hd-text">{{description}}</p>{{/if}}
+${signs}
+{{> footer}}`;
+  const closingHead = `{{> letterhead}}
+<div class="hd-boxes">
+${field(p.account, "{{account}}", " hd-field--2")}
+${field(p.session, "{{session}}")}
+${field(p.openedAt, "{{openedAt | datetime}}")}
+{{#if closedAt}}${field(p.closedAt, "{{closedAt | datetime}}")}{{/if}}
+${field(p.openingCount, "{{openingCount | money:currency}}")}
+</div>`;
+  const byKind = `<table class="hd-table">
+<thead><tr><th>${text(p.movements)}</th><th class="num">${text(p.in)}</th><th class="num">${text(p.out)}</th></tr></thead>
+<tbody>
+{{#each byKind as line}}<tr><td>{{line.label}}</td><td class="num">{{line.in | amount:currency}}</td><td class="num">{{line.out | amount:currency}}</td></tr>{{/each}}
+<tr><td></td><td class="num">{{totalIn | amount:currency}}</td><td class="num">{{totalOut | amount:currency}}</td></tr>
+</tbody>
+</table>`;
+  const result = `<table class="hd-totals">
+<tr><td>${text(p.expected)}</td><td>{{expected | money:currency}}</td></tr>
+<tr><td>${text(p.counted)}</td><td>{{counted | money:currency}}</td></tr>
+<tr><td>${text(p.difference)}</td><td>{{difference | money:currency}}</td></tr>
+</table>`;
+  const breakdown = `{{#if breakdown}}
+<table class="hd-table">
+<thead><tr><th>${text(p.denomination)}</th><th class="num">${text(p.count)}</th><th class="num">${text(p.lineTotal)}</th></tr></thead>
+<tbody>
+{{#each breakdown as line}}<tr><td>{{line.value | money:currency}}</td><td class="num">{{line.count | number}}</td><td class="num">{{line.total | amount:currency}}</td></tr>{{/each}}
+</tbody>
+</table>
+{{/if}}`;
+  const comparisons = `{{#if comparisons}}
+<table class="hd-table">
+<thead><tr><th>${text(p.comparisons)}</th><th class="num">${text(p.comparisonExpected)}</th><th class="num">${text(p.comparisonReported)}</th><th class="num">${text(p.difference)}</th></tr></thead>
+<tbody>
+{{#each comparisons as line}}<tr><td>{{line.label}}</td><td class="num">{{line.expected | amount:currency}}</td><td class="num">{{line.reported | amount:currency}}</td><td class="num">{{line.difference | amount:currency}}</td></tr>{{/each}}
+</tbody>
+</table>
+{{/if}}`;
+  const note = `{{#if note}}<p class="hd-note hd-text">${text(p.note)}: {{note}}</p>{{/if}}`;
+  const closingSigns = `<div class="hd-signs"><div><span class="hd-sign__title">${text(p.cashier)}</span>{{#if cashier}}<span class="hd-sign__caption">{{cashier}}</span>{{/if}}</div><div><span class="hd-sign__title">${text(p.manager)}</span></div></div>`;
+  const closing = `${closingHead}
+${byKind}
+${result}
+${breakdown}
+${comparisons}
+${note}
+${closingSigns}
+{{> footer}}`;
+  const definition = (
+    layout: TreasuryLayout,
+    name: string,
+    kind: string,
+    source: string,
+    paper: TemplateDefinition["paper"]
+  ): TemplateDefinition => ({
+    key: TREASURY_TEMPLATE_KEYS[layout],
+    name,
+    kind,
+    source,
+    paper,
+  });
+  return Object.freeze({
+    receipt: definition(
+      "receipt",
+      p.receiptName,
+      "receipt",
+      receipt,
+      "A5-landscape"
+    ),
+    receiptRoll: definition(
+      "receiptRoll",
+      p.receiptRollName,
+      "receipt",
+      receiptRoll,
+      "receipt-80"
+    ),
+    closing: definition("closing", p.closingName, "report", closing, "A4"),
+    closingRoll: definition(
+      "closingRoll",
+      p.closingRollName,
+      "report",
+      closing,
+      "receipt-80"
+    ),
+  });
+};
+
+export type {
+  PrintCompany,
+  ReceiptPrintData,
+  SessionPrintData,
+  TreasuryLayout,
+};
+export {
+  receiptPrintData,
+  sessionPrintData,
+  TREASURY_TEMPLATE_KEYS,
+  treasuryTemplates,
+};
