@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-14
+
+### Fixed
+
+- **The closing report names the shift by its opening day** (`sessionPrintData().session`,
+  "12.11.2026") instead of a piece of its id ("#0193a3c4").
+- **The 80 mm receipt names what was paid** (`documentRef`: the invoice, the work order), as the
+  A5 receipt does.
+
 ## [1.0.0] - 2026-12-12
 
 The first release under `@handijitcom`, rebuilt from `@handijit/domain-treasury` 0.3.4

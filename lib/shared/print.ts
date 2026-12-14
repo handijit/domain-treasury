@@ -177,7 +177,8 @@ const sessionPrintData = (
     },
     account: account.name,
     currency: account.currency,
-    session: `#${session.id.slice(0, 8)}`,
+    // The shift as people name it: its opening day ("12.11.2026"), never a piece of its id.
+    session: session.openingDate.split("-").reverse().join("."),
     openingDate: session.openingDate,
     openedAt: session.openedAt,
     closingDate: session.closingDate,
@@ -271,6 +272,7 @@ ${row(text(p.number), "{{number}}")}
 ${row(text(p.date), "{{date | day}}")}
 ${row("{{partyLabel}}", '{{party | default:"–"}}')}
 ${row(text(p.method), "{{method}}")}
+{{#if documentRef}}${row(text(p.documentRef), "{{documentRef}}")}{{/if}}
 {{#each cheques as cheque}}${row("{{cheque.serialNo}} {{cheque.dueDate | day}}", "{{cheque.amount | money:cheque.currency}}")}{{/each}}
 </tbody>
 </table>

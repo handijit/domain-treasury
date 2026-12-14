@@ -107,6 +107,9 @@ describe("printed through @handijitcom/doc-template", () => {
     );
     const roll = renderReceipt(receipt, company, "receiptRoll");
     expect(roll).toContain("01.12.2026");
+    // The roll names what was paid, like the sheet.
+    expect(roll).toContain("FTR-1");
+    expect(roll).toContain(TREASURY_TEXTS.print.documentRef);
     expect(roll).toContain("Kasım");
   });
 
@@ -189,9 +192,11 @@ describe("printed through @handijitcom/doc-template", () => {
     expect(html).toContain("Z raporu");
     expect(html).toContain("eksik");
     expect(html).toContain("ayse");
-    expect(renderClosing(summary, company, "closingRoll")).toContain(
-      "#0193a3c4"
-    );
+    // The shift by its opening day, never a piece of its id.
+    expect(data.session).toBe("12.11.2026");
+    const roll = renderClosing(summary, company, "closingRoll");
+    expect(roll).toContain("12.11.2026");
+    expect(roll).not.toContain("#0193a3c4");
     // An open shift: nothing counted yet, so the count is what is expected.
     const open = sessionPrintData(
       {
