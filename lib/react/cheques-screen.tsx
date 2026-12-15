@@ -49,7 +49,7 @@ const BOUNCED: readonly ChequeStatus[] = ["bounced", "in_follow_up"];
 const toneOf = (status: ChequeStatus): BadgeTone => {
   if (BOUNCED.includes(status)) return "danger";
   if (OPEN.includes(status)) return "info";
-  if (status === "endorsed") return "ink";
+  if (status === "endorsed") return "warning";
   return "neutral";
 };
 
