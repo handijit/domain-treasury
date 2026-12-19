@@ -135,7 +135,7 @@ type Movement = {
   /** Signed, in kuruş of TRY. */
   amountBase: Kurus;
   method: PaymentMethod | null;
-  /** The party account (D4) the movement was posted to, or null. */
+  /** The party account the movement was posted to, or null. */
   partyAccountId: PartyAccountId | null;
   /** The party's name as printed on the receipt (a copy for display, never a key). */
   partyName: string | null;

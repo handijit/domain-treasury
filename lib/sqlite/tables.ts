@@ -7,7 +7,7 @@ const PREFIX = "treasury_";
 // the class of each, its columns with their types and scales, the bond columns of the ledger
 // and the fields folded into `search`. The store, the sync, the export archive and the contract
 // gate read these declarations; `TREASURY_SCHEMA_SQL` makes the same tables. A party reference is
-// `@handijitcom/domain-party`'s account (D4) or ledger movement, in the dependency's direction.
+// `@handijitcom/domain-party`'s account or ledger movement, in the dependency's direction.
 
 const account = defineTable({
   name: "treasury_account",

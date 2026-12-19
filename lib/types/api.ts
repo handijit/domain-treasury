@@ -77,7 +77,7 @@ type MovementInput = {
   rateDate?: string | null;
   method?: PaymentMethod | null;
   /**
-   * The party account (D4) a receipt (`collection`) or payment (`payment`) is posted to through
+   * The party account a receipt (`collection`) or payment (`payment`) is posted to through
    * `LedgerService.post`, in the same transaction. Needs the service's `party` option.
    */
   partyAccountId?: PartyAccountId | null;

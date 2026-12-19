@@ -21,7 +21,7 @@ import type { AccountRow } from "./rows";
 import { ACCOUNT_KIND_SQL, ACCOUNT_SELECT, toAccount } from "./rows";
 
 // A loan's, a credit card's or a lease's credit terms, one per account (bookkeeping engine
-// §3.3, K37: the cash flow, bookkeeping and car dealer programs read them), and the credit debt
+// §3.3: the cash flow, bookkeeping and car dealer programs read them), and the credit debt
 // and limit summary (kredi borç ve limit özeti).
 
 type CreditDetailRow = {

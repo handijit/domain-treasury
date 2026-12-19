@@ -87,7 +87,7 @@ type SessionPrintData = {
 
 /** Options of the print data. */
 type PrintDataOptions = {
-  /** The program's own company (`data_company`), for the letterhead and the footer (D30). */
+  /** The program's own company (`data_company`), for the letterhead and the footer. */
   company: PrintCompany;
   /** Default `TREASURY_TEXTS`. */
   texts?: TreasuryTexts;
@@ -221,8 +221,8 @@ const text = (value: string): string =>
 
 /**
  * The receipts and the cash closing report for `@handijitcom/doc-template` (the theme's
- * letterhead, field boxes, tables, totals, signature boxes and footer; no look of their own,
- * D29), on an A5 sheet or an A4 page and on an 80 mm roll: install them in the program's
+ * letterhead, field boxes, tables, totals, signature boxes and footer; no look of their own),
+ * on an A5 sheet or an A4 page and on an 80 mm roll: install them in the program's
  * template store and render `receiptPrintData` or `sessionPrintData` with them. Their headings
  * are the texts' (`TREASURY_TEXTS.print` by default); a user may change an installed template
  * like any other.

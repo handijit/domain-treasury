@@ -27,7 +27,7 @@ const CURRENCY_CHECK = "CHECK (length(currency) BETWEEN 3 AND 8)";
  *   bond columns are `reversed_by` and `settlement_id` (a POS receipt paid out).
  * - `treasury_balance` is derived: rebuilt from the movements on every computer
  *   (`rebuildBalances`) and never synced, so a movement never touches the account's row.
- * - A party reference is `@handijitcom/domain-party`'s account (`party_account`, D4) or ledger
+ * - A party reference is `@handijitcom/domain-party`'s account (`party_account`) or ledger
  *   movement (`party_movement`): migrate `domain-party` first.
  */
 const TREASURY_SCHEMA_SQL = `
