@@ -99,7 +99,7 @@ const createTreasuryClient = (invoke: ServiceInvoke): TreasuryClient =>
 
 /**
  * The data process's half: answers a `TreasuryClient`'s calls with the service, refuses the
- * writes while `readOnly()` is true (a trial or a subscription that ended), and sends every
+ * writes while `readOnly()` is true (the license is not in force), and sends every
  * refusal as plain data so its code and fields cross the process.
  */
 const createTreasuryDispatcher = (

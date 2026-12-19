@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-19
+
+### Changed
+
+- Works with `@handijitcom/app-kit` 7 (peer `|| ^7.0.0`): the license-key model (D43) changes only
+  a program's start, frame and settings, nothing this package uses.
+- Doc comments name the license (not the trial or the subscription) as what makes the program read-only.
+
 ## [1.2.3] - 2026-12-18
 
 ### Changed
