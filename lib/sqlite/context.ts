@@ -210,8 +210,6 @@ type Context = {
   now: () => string;
   /** Today in the company's time zone. */
   today: () => string;
-  /** The company's day of an instant. */
-  dayOf: (instant: string) => string;
   /** The signed-in user (an `access` user id), or null. */
   user: () => string | null;
   kinds: ReadonlyMap<string, MovementKindDefinition>;
@@ -548,7 +546,6 @@ const createContext = (
     texts,
     now: data.now,
     today: () => todayIso(data.now(), timeZone),
-    dayOf: (instant) => todayIso(instant, timeZone),
     user: data.actor,
     kinds,
     kindLabel: (kind) =>

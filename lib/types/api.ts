@@ -441,14 +441,6 @@ type ReceiptData = {
   }[];
   createdBy: string | null;
 };
-/** The counts a trial limit is checked against. */
-type TreasuryUsage = {
-  accounts: number;
-  bankAccounts: number;
-  cheques: number;
-  movementsThisMonth: number;
-  posReceiptsThisMonth: number;
-};
 /** What `rebuildBalances` found. */
 type BalanceCheck = {
   checked: number;
@@ -741,8 +733,6 @@ type TreasuryApi = {
   };
   balances: (query?: BalanceQuery) => BalanceReport;
   cashFlow: (query: CashFlowQuery) => CashFlowReport;
-  /** The counts a trial limit reads; "this month" is the company's month of `at` (an instant). */
-  usage: (at?: string) => TreasuryUsage;
   /** Recomputes the derived balances from the movements (of these accounts, or all). */
   rebuildBalances: (accountIds?: readonly TreasuryAccountId[]) => BalanceCheck;
   /** The categories as a tree: each after its parent, siblings in Turkish order. */
@@ -875,7 +865,6 @@ export type {
   TreasuryApi,
   TreasuryClient,
   TreasuryMethod,
-  TreasuryUsage,
   MovementInput,
   OpenSessionInput,
   PosPendingItem,

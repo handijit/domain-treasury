@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-19
+
+### Removed
+
+- **Breaking:** `usage()` and the `TreasuryUsage` type. They counted records for a trial limit; the
+  license-key model (D43) has no trial and no limits.
+
 ## [1.2.4] - 2026-12-19
 
 ### Changed

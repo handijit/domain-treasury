@@ -53,8 +53,7 @@ describe("term deposits, leases and owned tills", () => {
       "term_deposit",
       "lease",
     ]);
-    // A bank's trial count leaves the term deposit out; the cash flow counts it as no cash.
-    expect(service.usage().bankAccounts).toBe(1);
+    // The cash flow counts the term deposit as no cash.
     expect(
       service.cashFlow({ from: "2026-11-01", to: "2026-11-30" }).opening
     ).toBe(0);

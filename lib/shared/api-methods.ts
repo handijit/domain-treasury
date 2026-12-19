@@ -28,7 +28,6 @@ const TREASURY_API_METHODS: readonly TreasuryMethod[] = [
   "listSessions",
   "balances",
   "cashFlow",
-  "usage",
   "listCategories",
   "listCostCenters",
   "listProjects",

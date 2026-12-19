@@ -182,7 +182,7 @@ describe("statements and balances", () => {
   });
 });
 
-describe("cash flow, income and expense, usage", () => {
+describe("cash flow, income and expense", () => {
   test("the cash flow buckets money by week, leaves own transfers out and adds the cheques to come", () => {
     const { service, db } = setup();
     const till = service.createAccount({
@@ -395,48 +395,6 @@ describe("cash flow, income and expense, usage", () => {
     ).toEqual({
       from: v.invalidDate,
       to: v.invalidDate,
-    });
-  });
-
-  test("the usage counts accounts, banks, cheques and this month's movements and card receipts", () => {
-    const { service } = setup();
-    const bank = service.createAccount({ kind: "bank", name: "Banka" });
-    service.createAccount({ kind: "term_deposit", name: "Vadeli" });
-    const pos = service.createAccount({
-      kind: "pos",
-      name: "POS",
-      settlementAccountId: bank.id,
-    });
-    service.recordMovement({
-      accountId: pos.id,
-      kind: "income",
-      amount: tl(10),
-      date: "2026-11-12",
-      method: "card",
-    });
-    service.recordMovement({
-      accountId: bank.id,
-      kind: "income",
-      amount: tl(10),
-      date: "2026-10-31",
-    });
-    service.enterCheques({
-      direction: "received",
-      date: "2026-11-12",
-      items: [
-        { kind: "cheque", serialNo: "1", dueDate: "2026-12-01", amount: tl(1) },
-      ],
-    });
-    expect(service.usage()).toEqual({
-      accounts: 3,
-      bankAccounts: 1,
-      cheques: 1,
-      movementsThisMonth: 1,
-      posReceiptsThisMonth: 1,
-    });
-    expect(service.usage("2026-10-31T12:00:00.000Z")).toMatchObject({
-      movementsThisMonth: 1,
-      posReceiptsThisMonth: 0,
     });
   });
 

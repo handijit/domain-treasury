@@ -20,7 +20,6 @@ import type {
   IncomeExpenseRow,
   TreasuryAccountId,
   TreasuryApi,
-  TreasuryUsage,
   MovementId,
   PaymentMethod,
   ReceiptData,
@@ -55,7 +54,6 @@ const createReports = (
   | "statement"
   | "balances"
   | "cashFlow"
-  | "usage"
   | "rebuildBalances"
   | "receiptData"
   | "batchReceiptData"
@@ -312,40 +310,6 @@ const createReports = (
       projectedIn: totalOf("projectedIn"),
       projectedOut: totalOf("projectedOut"),
       closing: asKurus(running),
-    };
-  };
-
-  const usage = (at: string = context.now()): TreasuryUsage => {
-    // "This month" is the company's month of `at`, read from the movements' own days.
-    const month = context.dayOf(at).slice(0, 7);
-    // Every real day of the month sorts between its 1st and `-31`, whatever its length.
-    const from = `${month}-01`;
-    const to = `${month}-31`;
-    const count = (sql: string, ...params: SqlValue[]): number =>
-      (context.get<{ total: number }>(sql, ...params) as { total: number })
-        .total;
-    return {
-      accounts: count(
-        "SELECT COUNT(*) AS total FROM treasury_account WHERE deleted_at IS NULL"
-      ),
-      bankAccounts: count(
-        "SELECT COUNT(*) AS total FROM treasury_account WHERE kind = 'bank' AND kind_detail IS NULL AND deleted_at IS NULL"
-      ),
-      cheques: count(
-        "SELECT COUNT(*) AS total FROM treasury_cheque WHERE deleted_at IS NULL"
-      ),
-      movementsThisMonth: count(
-        "SELECT COUNT(*) AS total FROM treasury_movement WHERE date >= ? AND date <= ? AND reversal_of IS NULL",
-        from,
-        to
-      ),
-      posReceiptsThisMonth: count(
-        `SELECT COUNT(*) AS total FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
-         WHERE a.kind = 'pos' AND m.method = 'card' AND m.amount > 0 AND m.reversal_of IS NULL
-           AND m.date >= ? AND m.date <= ?`,
-        from,
-        to
-      ),
     };
   };
 
@@ -650,7 +614,6 @@ const createReports = (
     statement,
     balances,
     cashFlow,
-    usage,
     rebuildBalances,
     receiptData,
     batchReceiptData,
