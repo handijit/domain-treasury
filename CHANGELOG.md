@@ -16,7 +16,8 @@ All notable changes to this package are documented here. The format follows
 - `movements` (every account, each row with how it may be taken back), `downPayments` (what stands,
   with its open amount) and `closeSessions` (several tills in one transaction).
 - `/sqlite`: `accountFor` (the account and open day of a payment method), `accountRecord` (the
-  accounts as engine-kit's `RecordService`) and `movePartyAccount` (for a merge of party accounts).
+  accounts as engine-kit's `RecordService`) and `movePartyAccount` (domain-party 1.6's `onAccountMerge`: after two cards
+  are merged their receipts and down payments can still be cancelled and refunded).
 - `/react`: `CashCloseWizard` (Gün sonu), `ReverseMovementDialog` and `ExpenseDialog`, each on a
   narrow port.
 - `cashDayReport` and `collectedTodayTile` for `@handijitcom/report` (optional peer, types only);

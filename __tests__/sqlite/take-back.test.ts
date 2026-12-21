@@ -466,6 +466,81 @@ describe("moving a party account's money to another", () => {
   });
 });
 
+describe("after domain-party merged two accounts", () => {
+  /** A kapora and a receipt of the account that goes, a kapora of the one that stays. */
+  const merged = (movesMoney: boolean) => {
+    const world = setup({}, { movesMoney });
+    const { service, party, ali, account } = world;
+    const other = account("Ali Veli (eski)", "customer");
+    const till = service.accountFor({ method: "cash" });
+    const receive = (kind: string, amount: number, partyAccountId = other) =>
+      service.recordMovement({
+        accountId: till.id,
+        kind,
+        amount: tl(amount),
+        date: DAY,
+        method: "cash",
+        partyAccountId,
+      });
+    const kapora = receive("down_payment", 50);
+    const receipt = receive("collection", 20);
+    receive("down_payment", 5, ali);
+    const contactOf = (id: typeof ali) =>
+      party.contacts.get(party.accounts.get(id)!.contactId)!;
+    const duplicate = contactOf(other);
+    party.contacts.merge({
+      keepId: contactOf(ali).id,
+      mergeId: duplicate.id,
+      mergeVersion: duplicate.version,
+    });
+    return { ...world, till, kapora, receipt };
+  };
+
+  test("a receipt is cancelled and a kapora refunded, the same day and after its close", () => {
+    const { service, ali, balanceOf, till, kapora, receipt, setNow, db } =
+      merged(true);
+    expect(balanceOf(ali)).toBe(-tl(75));
+    expect(
+      service.downPayments({ partyAccountId: ali }).map(({ open }) => open)
+    ).toEqual([tl(50), tl(5)]);
+    service.takeBack(receipt.id);
+    expect(balanceOf(ali)).toBe(-tl(55));
+    // Part of a kapora given back by hand, posted to the account the receipt now names.
+    service.recordMovement({
+      accountId: till.id,
+      kind: "refund",
+      amount: tl(5),
+      date: DAY,
+      method: "cash",
+      partyAccountId: service.getMovement(kapora.id).partyAccountId,
+    });
+    expect(balanceOf(ali)).toBe(-tl(50));
+    closeDay({ service } as World, till.id);
+    setNow(NEXT);
+    const [refund] = service.takeBack(kapora.id);
+    expect(refund).toMatchObject({
+      kind: "refund",
+      amount: -tl(50),
+      partyAccountId: ali,
+    });
+    expect(balanceOf(ali)).toBe(0);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
+  test("without the move the refund names an account that is gone", () => {
+    const { service, till, kapora } = merged(false);
+    expect(() =>
+      service.recordMovement({
+        accountId: till.id,
+        kind: "refund",
+        amount: tl(5),
+        date: DAY,
+        partyAccountId: service.getMovement(kapora.id).partyAccountId,
+      })
+    ).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
+  });
+});
+
 test("a foreign receipt is refunded at its own rate", () => {
   const { service } = setup();
   const usd = service.createAccount({

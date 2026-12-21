@@ -38,7 +38,13 @@ const setup = (
   {
     withParty = true,
     partyKinds = [],
-  }: { withParty?: boolean; partyKinds?: readonly string[] } = {}
+    movesMoney = true,
+  }: {
+    withParty?: boolean;
+    partyKinds?: readonly string[];
+    /** Whether a merge of two party accounts moves this module's rows too. */
+    movesMoney?: boolean;
+  } = {}
 ) => {
   const db = openDb();
   let now = NOW;
@@ -56,6 +62,7 @@ const setup = (
   const party = createPartyStore(data, {
     cash: service.cashBridge,
     kinds: partyKinds,
+    onAccountMerge: movesMoney ? service.movePartyAccount : () => undefined,
   });
   holder.ledger = party.ledger;
   const account = (

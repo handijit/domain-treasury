@@ -38,7 +38,7 @@ with it.
 - **Four entries by environment**: `@handijitcom/domain-treasury` (rules, texts, refusals,
   validation, printed layouts, the IPC bridge), `/sqlite` (tables, migration, the service),
   `/react` (screens and dialogs) and `/testing` (the local client).
-- **Tested**: 238 tests, 100 % statements, branches, functions and lines, on real in-memory
+- **Tested**: 240 tests, 100 % statements, branches, functions and lines, on real in-memory
   SQLite; screens driven through the local client and scanned by axe in both themes; the packed
   tarball installed and run as ES module and CommonJS.
 
@@ -208,8 +208,17 @@ fields it gives, and a removal makes the account passive:
 serviceRecordOps(CASH_ACCOUNTS, accountRecord(treasury, { kinds: ["cash"] }));
 ```
 
-`movePartyAccount(fromId, toId, reason?)` moves every line, cheque, batch and deposit of a party
-account when two are merged; call it inside the merge's transaction.
+`movePartyAccount(fromId, toId, reason?)` moves every line, cheque (its place too), cheque step,
+batch and deposit of a party account to another. Given to `@handijitcom/domain-party` 1.6 it runs
+inside the merge of two cards, and a receipt or down payment of the card that went can still be
+cancelled and refunded:
+
+```ts
+const party = createPartyStore(data, {
+  cash: treasury.cashBridge,
+  onAccountMerge: treasury.movePartyAccount,
+});
+```
 
 ### Screens (`@handijitcom/domain-treasury/react`)
 
@@ -238,6 +247,16 @@ instead of the client, so a program answers them from its own routes:
 ```
 
 `blockers` of the day (an open ticket, a courier's cash) hold the close until they are done.
+
+Money is taken with app-kit's own `CollectDialog` and `PaymentLines`; the service finds the account
+of the way they answer:
+
+```ts
+const account = treasury.accountFor({
+  method: method === "transfer" ? "wire_transfer" : method,
+  accountId: bank as TreasuryAccountId | undefined, // the bank picked, for a transfer
+});
+```
 
 ### Testing (`@handijitcom/domain-treasury/testing`)
 

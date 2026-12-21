@@ -3,8 +3,8 @@
 # package, installs the tarball into an empty project with its peers, loads every entry by its
 # published name as an ES module and as CommonJS, and runs real work through each: a migrated
 # file with domain-party's ledger, a receipt posted to a party and printed through doc-template, a
-# day closed and its receipt taken back, the local client, the day end (loading) and the accounts screen drawn on the
-# server. Run it after `npm run build`. Network access is needed for the peers.
+# day closed and its receipt taken back, the local client, and the day end (loading) and the
+# accounts screen drawn on the server. Run it after `npm run build`. Network access is needed for the peers.
 set -e
 
 ROOT="$(pwd)"
