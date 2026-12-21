@@ -1,5 +1,6 @@
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import type { DocumentCompany } from "@handijitcom/document-theme";
+import { fillText } from "@handijitcom/app-kit";
 
 import type { ReceiptData, SessionSummary } from "../types/api";
 import type { MovementKindDefinition } from "./constants";
@@ -24,8 +25,13 @@ type PrintCompany = DocumentCompany;
 /** What a receipt's templates read (`receiptPrintData`). */
 type ReceiptPrintData = {
   company: PrintCompany;
-  /** The letterhead's title (the receipt's own: kapora, iade, depozito…) and its number. */
+  /**
+   * The letterhead's title (the receipt's own: kapora, iade, depozito…) and its number, with the
+   * stamp beside it once the receipt was taken back.
+   */
   document: { title: string; subtitle: string };
+  /** "İPTAL EDİLDİ", or "İADE EDİLDİ" with the refund's number and day; empty while it stands. */
+  stamp: string;
   number: string;
   /** The pre-printed receipt's series and number, or empty. */
   printed: string;
@@ -81,8 +87,16 @@ type SessionPrintData = {
     reported: number;
     difference: number;
   }[];
+  /** The host's own lines (open tickets, the cards' total), or empty. */
+  lines: { label: string; amount: number }[];
   note: string;
   cashier: string;
+};
+
+/** The part of a receipt that changes after it was given (`live` of doc-template's outputs). */
+type ReceiptLiveData = {
+  document: Pick<ReceiptPrintData["document"], "subtitle">;
+  stamp: string;
 };
 
 /** Options of the print data. */
@@ -93,6 +107,9 @@ type PrintDataOptions = {
   texts?: TreasuryTexts;
 };
 
+/** A calendar day as it is printed ("12.11.2026"). */
+const dayText = (day: string): string => day.split("-").reverse().join(".");
+
 /** The receipt's title: its movement kind's own (kapora, iade…), else tahsilat or tediye. */
 const titleOf = (data: ReceiptData, texts: TreasuryTexts): string =>
   (data.movementKind == null
@@ -101,6 +118,32 @@ const titleOf = (data: ReceiptData, texts: TreasuryTexts): string =>
   (data.kind === "collection"
     ? texts.print.collectionTitle
     : texts.print.paymentTitle);
+
+/**
+ * What is born after a receipt was given: that it was taken back, as a stamp and beside the
+ * number in the letterhead. The `live` of an output whose receipts are kept as first printed
+ * (`@handijitcom/doc-template`'s `createOutputs`, `frozen: () => true`), so an old receipt
+ * printed again says it no longer counts; nothing of the receipt's own content.
+ */
+const receiptLiveData = (
+  data: Pick<ReceiptData, "number" | "takenBack">,
+  { texts = TREASURY_TEXTS }: Pick<PrintDataOptions, "texts"> = {}
+): ReceiptLiveData => {
+  const { takenBack, number } = data;
+  const stamp =
+    takenBack === undefined
+      ? ""
+      : takenBack.how === "reversal"
+        ? texts.print.reversed
+        : fillText(texts.print.refunded, {
+            number: takenBack.number as string,
+            date: dayText(takenBack.date),
+          });
+  return {
+    document: { subtitle: stamp === "" ? number : `${number} · ${stamp}` },
+    stamp,
+  };
+};
 
 /**
  * A receipt (`receiptData`'s answer) as the data its templates read: the title by its kind, who
@@ -113,9 +156,11 @@ const receiptPrintData = (
 ): ReceiptPrintData => {
   const p = texts.print;
   const isCollection = data.kind === "collection";
+  const live = receiptLiveData(data, { texts });
   return {
     company,
-    document: { title: titleOf(data, texts), subtitle: data.number },
+    document: { title: titleOf(data, texts), ...live.document },
+    stamp: live.stamp,
     number: data.number,
     printed:
       data.printedSeries == null || data.printedNo == null
@@ -147,7 +192,7 @@ const receiptPrintData = (
 };
 
 /**
- * A shift's closing (`sessionSummary`'s answer) as the data its templates read (kasa kapanış
+ * A day's closing (`sessionSummary`'s answer) as the data its templates read (gün sonu
  * tutanağı): the register, the opening and closing, the movements by kind, expected against
  * counted, the count by denomination, the host's comparisons and the note. Render it under
  * `TREASURY_TEMPLATE_KEYS.closing` (A4) or `.closingRoll` (80 mm roll).
@@ -158,7 +203,10 @@ const sessionPrintData = (
     company,
     texts = TREASURY_TEXTS,
     kinds = [],
+    lines = [],
   }: PrintDataOptions & {
+    /** Lines of the host's own, printed after the count (open tickets, the cards' total). */
+    lines?: readonly { label: string; amount: number }[];
     /** The movement kinds a sector package added (`extraMovementKinds`), for their labels. */
     kinds?: readonly MovementKindDefinition[];
   }
@@ -178,7 +226,7 @@ const sessionPrintData = (
     account: account.name,
     currency: account.currency,
     // The shift as people name it: its opening day ("12.11.2026"), never a piece of its id.
-    session: session.openingDate.split("-").reverse().join("."),
+    session: dayText(session.openingDate),
     openingDate: session.openingDate,
     openedAt: session.openedAt,
     closingDate: session.closingDate,
@@ -205,6 +253,7 @@ const sessionPrintData = (
       reported: line.reported,
       difference: line.reported - line.expected,
     })),
+    lines: lines.map(({ label, amount }) => ({ label, amount })),
     note: session.note ?? "",
     cashier: session.closedBy ?? "",
   };
@@ -240,7 +289,9 @@ const treasuryTemplates = (
     `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
   const words = `{{#if isLira}}<p class="hd-note">${text(p.amountInWords)}: {{amount | words}}</p>{{/if}}`;
   const signs = `<div class="hd-signs"><div><span class="hd-sign__title">{{firstSign}}</span></div><div><span class="hd-sign__title">{{secondSign}}</span></div></div>`;
+  const stamp = `{{#if stamp}}<p class="hd-note"><strong>{{stamp}}</strong></p>{{/if}}`;
   const receipt = `{{> letterhead}}
+${stamp}
 <div class="hd-boxes">
 ${field(p.number, "{{number}}", " hd-field--key")}
 ${field(p.date, "{{date | day}}")}
@@ -265,6 +316,7 @@ ${words}
 ${signs}
 {{> footer}}`;
   const receiptRoll = `{{> letterhead}}
+${stamp}
 <table class="hd-table">
 <tbody>
 ${row(text(p.number), "{{number}}")}
@@ -320,6 +372,14 @@ ${field(p.openingCount, "{{openingCount | money:currency}}")}
 </tbody>
 </table>
 {{/if}}`;
+  const lines = `{{#if lines}}
+<table class="hd-table">
+<thead><tr><th>${text(p.extraLines)}</th><th class="num">${text(p.lineTotal)}</th></tr></thead>
+<tbody>
+{{#each lines as line}}<tr><td>{{line.label}}</td><td class="num">{{line.amount | amount:currency}}</td></tr>{{/each}}
+</tbody>
+</table>
+{{/if}}`;
   const note = `{{#if note}}<p class="hd-note hd-text">${text(p.note)}: {{note}}</p>{{/if}}`;
   const closingSigns = `<div class="hd-signs"><div><span class="hd-sign__title">${text(p.cashier)}</span>{{#if cashier}}<span class="hd-sign__caption">{{cashier}}</span>{{/if}}</div><div><span class="hd-sign__title">${text(p.manager)}</span></div></div>`;
   const closing = `${closingHead}
@@ -327,6 +387,7 @@ ${byKind}
 ${result}
 ${breakdown}
 ${comparisons}
+${lines}
 ${note}
 ${closingSigns}
 {{> footer}}`;
@@ -371,11 +432,13 @@ ${closingSigns}
 
 export type {
   PrintCompany,
+  ReceiptLiveData,
   ReceiptPrintData,
   SessionPrintData,
   TreasuryLayout,
 };
 export {
+  receiptLiveData,
   receiptPrintData,
   sessionPrintData,
   TREASURY_TEMPLATE_KEYS,

@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 
+import { todayIso } from "@handijitcom/app-kit";
 import { createDataContext, migrateDataTables } from "@handijitcom/data/sqlite";
 import { asKurus } from "@handijitcom/decimal";
 import { renderDocument } from "@handijitcom/doc-template";
@@ -52,6 +53,38 @@ describe("README", () => {
     expect(kapora.number).toBe("TH-2026-000001");
     expect(party.ledger.balance(ali).balance).toBe(-50_000);
     expect(treasury.getAccount(till.id).balance).toBe(150_000);
+  });
+
+  test("service: the account by method, a receipt taken back after its close, what stands", () => {
+    const { treasury, ali, till, kapora, party } = quickStart();
+    const today = todayIso();
+    const register = treasury.accountFor({ method: "cash" });
+    expect(register.id).toBe(till.id);
+    const receipt = treasury.recordReceipt({
+      accountId: register.id,
+      amount: asKurus(20_000),
+      date: today,
+      method: "cash",
+      partyAccountId: ali,
+    });
+    treasury.closeSessions([
+      {
+        sessionId: treasury.currentSession(register.id)!.id,
+        date: today,
+        counted: treasury.getAccount(register.id).balance,
+      },
+    ]);
+    expect(treasury.movements({ kinds: ["collection"] }).rows[0]?.undo).toBe(
+      "refund"
+    );
+    const [refund] = treasury.takeBack(receipt.id, {
+      reason: "İş iptal edildi",
+    });
+    expect(refund?.number).toMatch(/^TD-/);
+    expect(party.ledger.balance(ali).balance).toBe(-50_000);
+    expect(
+      treasury.downPayments({ partyAccountId: ali }).map(({ id }) => id)
+    ).toEqual([kapora.id]);
   });
 
   test("printing", () => {

@@ -3,8 +3,8 @@
 // published name, data's sqlite entry and domain-party, the react entry React, ui, app-kit's react
 // entry and the pure entry, testing data and the pure entry), ES modules and CommonJS export the
 // same names, the stylesheet uses only @handijitcom/ui's design tokens and no colour of its own,
-// and every path package.json promises exists. doc-template and document-theme are types only:
-// never imported.
+// and every path package.json promises exists. doc-template, document-theme and report are types
+// only: never imported.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";

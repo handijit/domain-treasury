@@ -6,6 +6,43 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-22
+
+### Added
+
+- `takeBack`: a movement is taken back whatever happened since: its counter-lines while its day is
+  open, else a numbered refund or an adjustment today, linked to it; event
+  `treasury.movement_taken_back`.
+- `movements` (every account, each row with how it may be taken back), `downPayments` (what stands,
+  with its open amount) and `closeSessions` (several tills in one transaction).
+- `/sqlite`: `accountFor` (the account and open day of a payment method), `accountRecord` (the
+  accounts as engine-kit's `RecordService`) and `movePartyAccount` (for a merge of party accounts).
+- `/react`: `CashCloseWizard` (Gün sonu), `ReverseMovementDialog` and `ExpenseDialog`, each on a
+  narrow port.
+- `cashDayReport` and `collectedTodayTile` for `@handijitcom/report` (optional peer, types only);
+  the tile counts down payments too.
+- `receiptLiveData`, a stamp on the receipt's layouts, and `lines` of `sessionPrintData`.
+- `ACCOUNT_FIELDS`; `rate` and `rateDate` of `openSession` and `closeSession`.
+
+### Changed
+
+- **Breaking:** `openSession` with a count other than the balance needs a `note`; the difference is
+  journaled as `treasury.opening_difference`.
+- **Breaking:** peers `@handijitcom/app-kit` `^7.1.0` and `@handijitcom/ui` `^4.14.0`.
+- The closing report is titled "GÜN SONU TUTANAĞI", and the texts say "gün sonu" and "kasa günü".
+- `reverseMovement` refuses a movement already taken back by a refund.
+
+### Fixed
+
+- The difference and the handover of a foreign or gold till were refused for a missing rate; they
+  take the till's last rate, or the one given.
+- A receipt taken back printed with no mark of it.
+
+### Removed
+
+- **Breaking:** `CashCountScreen` and the texts `screens.cashCount`; use `CashCloseWizard` and
+  `screens.cashClose`.
+
 ## [2.0.0] - 2026-12-19
 
 ### Removed

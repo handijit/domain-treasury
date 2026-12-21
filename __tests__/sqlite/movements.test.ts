@@ -859,6 +859,7 @@ describe("reversals", () => {
       accountId: treasury.id,
       date: "2026-11-12",
       openingCount: tl(40),
+      note: "sayım",
     });
     const gap = service
       .statement({ accountId: treasury.id })

@@ -28,6 +28,7 @@ describe("cash sessions", () => {
       accountId: till.id,
       date: "2026-11-12",
       openingCount: tl(90),
+      note: " bozuk para eksik ",
     });
     expect(session).toMatchObject({
       status: "open",
@@ -38,7 +39,7 @@ describe("cash sessions", () => {
       {
         kind: "count_difference",
         amount: tl(-10),
-        description: TREASURY_TEXTS.screens.cashCount.openingCount,
+        description: "bozuk para eksik",
       }
     );
     expect(service.currentSession(till.id)?.id).toBe(session.id);

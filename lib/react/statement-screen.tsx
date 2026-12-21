@@ -157,7 +157,6 @@ const StatementScreen = ({
   return (
     <Page
       title={data === null ? t.title : `${t.title} · ${data.account.name}`}
-      hasBack
       testId="treasury-statement"
       toolbar={
         <div className="hd-treasury-toolbar">

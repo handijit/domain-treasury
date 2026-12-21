@@ -12,7 +12,6 @@ import type { Statement, TreasuryClient } from "../../lib/index";
 import {
   AccountForm,
   AccountsScreen,
-  CashCountScreen,
   CashFlowScreen,
   ChequeEntryDialog,
   ChequesScreen,
@@ -22,7 +21,7 @@ import {
   useTreasury,
 } from "../../lib/react";
 import { choose, click, mount, screenWorld, type } from "../support/screens";
-import { rate, tl } from "../support/treasury";
+import { tl } from "../support/treasury";
 
 const s = TREASURY_TEXTS.screens;
 
@@ -212,70 +211,6 @@ describe("the statement's corners", () => {
     (release as unknown as () => void)();
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(screen.queryByText(/İşlem tamamlanamadı/)).toBeNull();
-  });
-});
-
-describe("the cash count's corners", () => {
-  test("a surplus with its kinds listed, a comparison left blank, no printing, a shift opened elsewhere meanwhile", async () => {
-    const world = screenWorld();
-    world.service.openSession({ accountId: world.till.id, date: "2026-11-12" });
-    world.service.recordMovement({
-      accountId: world.till.id,
-      kind: "income",
-      amount: tl(1),
-      date: "2026-11-12",
-    });
-    mount(
-      <CashCountScreen
-        accountId={world.till.id}
-        loadComparisons={() =>
-          Promise.resolve([{ label: "Kart", expected: tl(1) }])
-        }
-      />,
-      { client: world.client }
-    );
-    expect(
-      await screen.findByRole("table", { name: s.cashCount.byKind })
-    ).toBeTruthy();
-    type(/^200,00 TL/, "6");
-    expect(await screen.findByText(s.cashCount.surplus)).toBeTruthy();
-    type(/^Fark açıklaması/, "fazla");
-    click(s.cashCount.close);
-    expect(
-      await screen.findByText(new RegExp(s.cashCount.closed))
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: s.cashCount.print })
-    ).toBeNull();
-    expect(world.service.listSessions().rows[0]?.comparisons).toEqual([
-      { label: "Kart", expected: tl(1), reported: 0 },
-    ]);
-    // The next shift: someone opened it on another computer meanwhile.
-    expect(await screen.findByText(s.cashCount.noSession)).toBeTruthy();
-    world.service.openSession({ accountId: world.till.id, date: "2026-11-12" });
-    click(s.cashCount.open);
-    expect(await screen.findByText(/açık bir vardiya var/)).toBeTruthy();
-  });
-
-  test("a total counted for a register without denominations", async () => {
-    const world = screenWorld();
-    const chf = world.service.createAccount({
-      kind: "cash",
-      name: "Frank",
-      currency: "CHF",
-      openingBalance: tl(5),
-      openingRate: rate(45),
-    });
-    world.service.openSession({ accountId: chf.id, date: "2026-11-12" });
-    mount(<CashCountScreen accountId={chf.id} />, { client: world.client });
-    type(
-      await screen.findByLabelText(/^Sayım tutarı/).then(() => /^Sayım tutarı/),
-      "5,00"
-    );
-    click(s.cashCount.close);
-    expect(
-      await screen.findByText(new RegExp(s.cashCount.closed))
-    ).toBeTruthy();
   });
 });
 

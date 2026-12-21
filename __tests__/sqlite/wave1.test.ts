@@ -310,6 +310,7 @@ describe("a till handed over at its close", () => {
       accountId: van.id,
       date: "2026-11-12",
       openingCount: 0 as never,
+      note: "ofise verildi",
     });
     expect(
       service.closeSession({

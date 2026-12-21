@@ -35,6 +35,7 @@ import { SOURCE } from "./context";
 import type { PrintedNumber } from "./receipt-books";
 import type { MovementRow } from "./rows";
 import { MOVEMENT_COLUMNS, toMovement } from "./rows";
+import { isCorrection, movementState, NOT_REVERSIBLE } from "./undo";
 
 /** The kinds that post to the party ledger, and how (data contract §7.2). */
 const PARTY_POSTING = {
@@ -59,23 +60,6 @@ const PARTY_POSTING = {
     event: "treasury.payment_recorded",
   },
 } as const;
-
-/**
- * Kinds a reversal may not touch: they belong to a cheque, a settlement, a closing or a
- * deposit, and are taken back there.
- */
-const NOT_REVERSIBLE = new Set([
-  "pos_settlement",
-  "commission",
-  "count_difference",
-  "cheque_collection",
-  "cheque_payment",
-  "intermediary_collection",
-  "deposit",
-  "deposit_refund",
-  "guarantee",
-  "guarantee_refund",
-]);
 
 /** %100 in hundredths of a percent. */
 const PCT2_WHOLE = 10_000;
@@ -120,6 +104,8 @@ type MovementsPart = {
     date: string,
     reason: string | null
   ) => Movement[];
+  /** A movement with the other legs of its transfer. */
+  legsOf: (original: Movement) => Movement[];
   reasonOf: (reason: string | null | undefined) => string | null;
 };
 
@@ -418,7 +404,12 @@ const createMovements = (
   ): Movement[] =>
     tx(() => {
       const original = context.movement(id);
-      if (original.reversedBy !== null) fail("ALREADY_REVERSED");
+      if (
+        original.reversedBy !== null ||
+        movementState(context, id).takenBackBy !== null
+      )
+        fail("ALREADY_REVERSED");
+      if (isCorrection(original)) fail("TAKE_BACK_FINAL");
       if (
         original.reversalOf !== null ||
         original.chequeId !== null ||
@@ -558,7 +549,7 @@ const createMovements = (
     posPending,
     settlePos,
   };
-  return { api, reverseLegs, reasonOf };
+  return { api, reverseLegs, legsOf, reasonOf };
 };
 
 export { createMovements };

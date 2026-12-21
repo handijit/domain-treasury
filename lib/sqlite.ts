@@ -1,5 +1,11 @@
 // The data process's entry: the module's tables, its one schema step and the service over
 // `@handijitcom/data`'s context. This file holds no logic.
+export { accountRecord } from "./sqlite/account-record";
+export type {
+  AccountRecord,
+  AccountRecordOptions,
+} from "./sqlite/account-record";
+export type { AccountForInput, AccountMethod } from "./sqlite/account-for";
 export type { TreasuryServiceOptions } from "./sqlite/context";
 export {
   migrateTreasurySchema,

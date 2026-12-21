@@ -9,6 +9,7 @@ import type {
   MovementId as LedgerMovementId,
 } from "@handijitcom/domain-party";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
+import type { RecordService } from "@handijitcom/engine-kit";
 import { describe, expectTypeOf, test } from "vitest";
 
 import type {
@@ -28,7 +29,11 @@ import type {
 } from "../lib/index";
 import { TREASURY_API_METHODS, treasuryTemplates } from "../lib/index";
 import type { PartyFieldProps } from "../lib/react";
-import type { TreasuryService } from "../lib/sqlite";
+import type {
+  AccountForInput,
+  AccountRecord,
+  TreasuryService,
+} from "../lib/sqlite";
 
 describe("type surface", () => {
   test("a node:sqlite connection fits data's connection, which the migration takes", () => {
@@ -37,7 +42,15 @@ describe("type surface", () => {
 
   test("the service is the API with domain-party's CashBridge, and the client data's promised form", () => {
     expectTypeOf<TreasuryService>().toEqualTypeOf<
-      TreasuryApi & { cashBridge: CashBridge }
+      TreasuryApi & {
+        cashBridge: CashBridge;
+        accountFor: (input: AccountForInput) => Account;
+        movePartyAccount: (
+          fromId: PartyAccountId,
+          toId: PartyAccountId,
+          reason?: string | null
+        ) => Record<string, number>;
+      }
     >();
     expectTypeOf<TreasuryClient>().toEqualTypeOf<
       ServiceClient<TreasuryApi, TreasuryMethod>
@@ -72,6 +85,10 @@ describe("type surface", () => {
         >
       >
     >();
+  });
+
+  test("the account record is an engine-kit record service", () => {
+    expectTypeOf<AccountRecord>().toExtend<RecordService>();
   });
 
   test("events, statuses and overrides are closed unions", () => {

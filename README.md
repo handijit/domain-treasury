@@ -16,10 +16,11 @@ series and posted to a party account of `@handijitcom/domain-party` in the same 
 centers and projects; **transfers** in one or two currencies; **POS payouts** with their
 commission; payouts expected from **intermediaries**; **deposits and guarantees** held, refunded
 and offset; a **cheque and promissory note portfolio** with its status flow, batches, endorsement
-chain and due tracking; **cash sessions** opened on a count and closed by denomination with the
-difference line and a handover; pre-printed receipt books; statements, balances, cash flow, the
-income and expense table and the day summary. Receipts and the closing report are
-`@handijitcom/doc-template` templates with their data. React screens on `@handijitcom/ui` 3 come
+chain and due tracking; **cash days** opened on a count and closed as one total or by denomination,
+several tills together, with the difference line and a handover (Gün sonu); receipts **taken
+back** after their day closed; pre-printed receipt books; statements, balances, cash flow, the
+income and expense table, the day summary and the day's money for `@handijitcom/report`. Receipts and the closing report are
+`@handijitcom/doc-template` templates with their data. React screens on `@handijitcom/ui` 4 come
 with it.
 
 - **On the data contract.** Every table is declared with its class (`defineTable`), keyed by
@@ -37,7 +38,7 @@ with it.
 - **Four entries by environment**: `@handijitcom/domain-treasury` (rules, texts, refusals,
   validation, printed layouts, the IPC bridge), `/sqlite` (tables, migration, the service),
   `/react` (screens and dialogs) and `/testing` (the local client).
-- **Tested**: 203 tests, 100 % statements, branches, functions and lines, on real in-memory
+- **Tested**: 238 tests, 100 % statements, branches, functions and lines, on real in-memory
   SQLite; screens driven through the local client and scanned by axe in both themes; the packed
   tarball installed and run as ES module and CommonJS.
 
@@ -59,10 +60,10 @@ with it.
 ## Requirements
 
 - Node.js 24 or newer (`node:sqlite`), or Electron's utility process.
-- Peers: `@handijitcom/app-kit` 1, `data` 2.1, `date`, `decimal`, `domain-party` 1, `tr`,
+- Peers: `@handijitcom/app-kit` 7.1, `data` 2.1, `date`, `decimal`, `domain-party` 1, `tr`,
   `tr-codes`; the printed layouts' types come from `@handijitcom/doc-template` and
-  `@handijitcom/document-theme` (optional peers); the react entry adds React 19,
-  `@handijitcom/ui` 3 and `react-bootstrap-icons`.
+  `@handijitcom/document-theme`, the report's from `@handijitcom/report` (optional peers); the
+  react entry adds React 19, `@handijitcom/ui` 4.14 and `react-bootstrap-icons`.
 
 ## Installation
 
@@ -133,11 +134,18 @@ party.ledger.balance(ali).balance; // -50000: the customer has 500,00 TL with us
 - **A down payment** (E3) is a collection posted to the party as `collection`; the ledger's
   allocation (`allocate`, `autoAllocate`) offsets it against the invoice. A deposit may instead be
   held on the party as a kind of its own (`depositPartyKind`) and offset or refunded later.
-- **A session** (vardiya) opens on a count (the gap is written as a `count_difference` line
-  first), sums its movements by kind and method, and closes on a count by denomination: the
+- **A session** (kasa günü) opens on a count (a gap needs a note, is written as a
+  `count_difference` line first and journaled as `treasury.opening_difference`), sums its movements by kind and method, and closes on a count by denomination: the
   difference needs a note and becomes a `count_difference` line; the counted cash may be handed
   over to another account (`handover`) by a transfer after the close. No movement is written
-  before a closed day.
+  before a closed day. `closeSessions` closes several tills in one transaction: every count first,
+  then the handovers. A foreign or gold till's difference is valued at its last movement's rate, or
+  at the `rate` given.
+- **Taking back** (`takeBack`): a movement of an open day by its counter-lines; a receipt or a down
+  payment of a closed day (or a card receipt already paid out to the bank) by a numbered refund
+  today, income and expense by an adjustment, each linked to what it takes back. A payment of a
+  closed day is not taken back, and what `takeBack` wrote is final. `movements` says of each row
+  which of these applies (`undo`).
 - **Cheques and notes** move by `CHEQUE_TRANSITIONS`; each step is a batch (bordro) with its
   number (`BR-…`), its party postings, its account movement and charge.
 - **An endorser** is a row of its cheque: `addEndorsement(chequeId, version, input)` takes the
@@ -153,24 +161,83 @@ flow (`findTransition`, `nextStatuses`, `commonNextStatuses`), the cash count (`
 `countDifference`, `denominationsOf`), validation (`validateAccountInput`, `validateMovementInput`
 …), the refusals (`TreasuryError`, `treasuryError`, `isTreasuryError`, `TREASURY_REFUSAL_CODES`),
 the texts (`TREASURY_TEXTS`), the printed layouts (`treasuryTemplates`, `receiptPrintData`,
-`sessionPrintData`) and the IPC bridge (`createTreasuryClient`, `createTreasuryDispatcher`,
+`receiptLiveData`, `sessionPrintData`), the day's money for
+`@handijitcom/report` (`cashDayReport`, `collectedTodayTile`), the account record's fields
+(`ACCOUNT_FIELDS`) and the IPC bridge (`createTreasuryClient`, `createTreasuryDispatcher`,
 `TREASURY_API_METHODS`, `TREASURY_WRITE_METHODS`).
 
 ### Service (`@handijitcom/domain-treasury/sqlite`)
 
-`createTreasuryService(data, options)` gives the `TreasuryApi` and `cashBridge`. Options:
+`createTreasuryService(data, options)` gives the `TreasuryApi`, `cashBridge`, `accountFor`
+and `movePartyAccount`; `accountRecord(treasury, options)` serves the accounts to the engine. Options:
 `ledger` (domain-party's `LedgerService`, or a function giving it), `timeZone`,
 `extraMovementKinds`, `texts` (the program's words), `requireReversalReason`, `depositPartyKind`, `onEvent` (called inside the
 transaction; a throw undoes the write). `migrateTreasurySchema(db)`, `TREASURY_MODULE`,
 `TREASURY_TABLES`, `TREASURY_SCHEMA_SQL`.
 
+The account by how it is paid, a receipt taken back the next day, and what stands:
+
+```ts
+const today = todayIso(); // of @handijitcom/app-kit, in the company's time zone
+// The first till, POS or bank of the currency; made only when there is none. A till is opened.
+const register = treasury.accountFor({ method: "cash" });
+const receipt = treasury.recordReceipt({
+  accountId: register.id,
+  amount: asKurus(20_000),
+  date: today,
+  method: "cash",
+  partyAccountId: ali,
+});
+
+treasury.closeSessions([
+  {
+    sessionId: treasury.currentSession(register.id)!.id,
+    date: today,
+    counted: treasury.getAccount(register.id).balance,
+  },
+]);
+treasury.movements({ kinds: ["collection"] }).rows[0]?.undo; // "refund": its day is closed
+treasury.takeBack(receipt.id, { reason: "İş iptal edildi" }); // TD-…, dated today
+treasury.downPayments({ partyAccountId: ali }); // the kapora still standing, with its `open`
+```
+
+`accountRecord` is the shape of `@handijitcom/engine-kit`'s `RecordService`; a save writes only the
+fields it gives, and a removal makes the account passive:
+
+```ts
+serviceRecordOps(CASH_ACCOUNTS, accountRecord(treasury, { kinds: ["cash"] }));
+```
+
+`movePartyAccount(fromId, toId, reason?)` moves every line, cheque, batch and deposit of a party
+account when two are merged; call it inside the merge's transaction.
+
 ### Screens (`@handijitcom/domain-treasury/react`)
 
 `TreasuryProvider` (client, the program's party picker `renderParty`, sector kinds),
 `TreasuryTextsProvider`, `AccountsScreen`, `AccountForm`, `MovementDialog`, `TransferDialog`,
-`PosSettlementDialog`, `StatementScreen`, `CashCountScreen` (open, count, close, hand over),
+`PosSettlementDialog`, `StatementScreen`,
 `CashFlowScreen`, `ChequesScreen`, `ChequeEntryDialog`, `ChequeMoveDialog`. Import
 `@handijitcom/domain-treasury/styles.css` after ui's and app-kit's.
+
+`CashCloseWizard` (Gün sonu), `ReverseMovementDialog` and `ExpenseDialog` take a narrow `port`
+instead of the client, so a program answers them from its own routes:
+
+```tsx
+<CashCloseWizard
+  port={{
+    // Each till's `sessionSummary`, how it is counted ("total" or "denominations"), what the
+    // devices should report (Z raporu, cards) and where its cash may be handed over to.
+    read: () => api.dayEnd(),
+    open: (accountIds) => api.openDays(accountIds),
+    close: (counts) => api.closeDays(counts), // `closeSessions`, with today's date
+    print: (sessionIds) => api.printDays(sessionIds),
+  }}
+  extraSteps={[tablesStep]} // the program's own steps before the finish
+  onDone={close}
+/>
+```
+
+`blockers` of the day (an open ticket, a courier's cash) hold the close until they are done.
 
 ### Testing (`@handijitcom/domain-treasury/testing`)
 
@@ -196,7 +263,22 @@ const page = renderDocument(
 );
 ```
 
-`closing` and `closingRoll` print a session's closing report from `sessionPrintData`. The look
+A receipt is kept as first printed; `receiptLiveData` is what is born afterwards, the stamp that it
+was cancelled or refunded, laid over it by `createOutputs` of `@handijitcom/doc-template` 1.5:
+
+```ts
+outputs.register({
+  code: "receipt",
+  layouts: { "A5-landscape": templates.receipt },
+  data: (id, company) =>
+    receiptPrintData(treasury.receiptData(id), { company }),
+  frozen: () => true,
+  live: (id) => receiptLiveData(treasury.receiptData(id)),
+});
+```
+
+`sessionPrintData` takes `lines` of the program's own (open tickets, the cards' total); a closed
+day's report is `frozen` and has no live part. `closing` and `closingRoll` print a session's closing report from `sessionPrintData`. The look
 is `@handijitcom/document-theme`'s; the package has none of its own.
 
 ## Tables
@@ -232,8 +314,8 @@ A refusal is a `TreasuryError` (data's `ServiceError`) with an ORTAK §10 `code`
 
 ## Bundle size
 
-Gzip, unminified ESM: about 18.0 kB pure, 44.4 kB `sqlite`, 16.7 kB `react`, 0.5 kB `testing`,
-0.8 kB stylesheet (`npm run size` holds each to a budget).
+Gzip, unminified ESM: about 21.4 kB pure, 50.0 kB `sqlite`, 19.5 kB `react`, 0.5 kB `testing`,
+0.7 kB stylesheet (`npm run size` holds each to a budget).
 
 ## Contributing
 

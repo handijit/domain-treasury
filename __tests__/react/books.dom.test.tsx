@@ -2,13 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { TREASURY_TEXTS } from "../../lib/index";
-import {
-  CashCountScreen,
-  CashFlowScreen,
-  StatementScreen,
-} from "../../lib/react";
+import { CashFlowScreen, StatementScreen } from "../../lib/react";
 import { violationsInBothThemes } from "../support/dom";
-import { choose, click, mount, screenWorld, type } from "../support/screens";
+import { click, mount, screenWorld } from "../support/screens";
 import { tl } from "../support/treasury";
 
 const s = TREASURY_TEXTS.screens;
@@ -199,87 +195,5 @@ describe("the cash flow screen", () => {
     });
     unmount();
     expect(cashFlow.mock.calls[0]?.[0]).toMatchObject({ from: "2026-11-01" });
-  });
-});
-
-describe("the cash count screen", () => {
-  test("opens a shift on the count, closes it by denomination with a note and hands the cash to the office", async () => {
-    const world = screenWorld();
-    const office = world.service.createAccount({
-      kind: "cash",
-      name: "Merkez ofis",
-    });
-    const onPrintClosing = vi.fn();
-    mount(
-      <CashCountScreen
-        accountId={world.till.id}
-        onPrintClosing={onPrintClosing}
-        loadComparisons={() =>
-          Promise.resolve([{ label: "Z raporu", expected: tl(50) }])
-        }
-      />,
-      { client: world.client }
-    );
-    expect(await screen.findByText(s.cashCount.noSession)).toBeTruthy();
-    expect(
-      (screen.getByLabelText(/^Açılış sayımı/) as HTMLInputElement).value
-    ).toBe("1.000,00");
-    type(/^Açılış sayımı/, "x");
-    click(s.cashCount.open);
-    expect(
-      await screen.findByText(TREASURY_TEXTS.validation.invalidCount)
-    ).toBeTruthy();
-    type(/^Açılış sayımı/, "1.000,00");
-    click(s.cashCount.open);
-    expect(await screen.findByLabelText(/^200,00 TL/)).toBeTruthy();
-    type(/^200,00 TL/, "x");
-    click(s.cashCount.close);
-    expect(
-      await screen.findByText(TREASURY_TEXTS.validation.invalidCount)
-    ).toBeTruthy();
-    type(/^200,00 TL/, "4");
-    type(/^Z raporu/, "50,00");
-    expect(screen.getByTestId("cash-difference").textContent).toContain(
-      "-200,00"
-    );
-    click(s.cashCount.close);
-    expect(await screen.findAllByText(/açıklama/)).not.toHaveLength(0);
-    type(/^Fark açıklaması/, "eksik sayım");
-    await choose(/^Sayılan parayı teslim et/, "Merkez ofis");
-    click(s.cashCount.close);
-    expect(
-      await screen.findByText(new RegExp(s.cashCount.closed))
-    ).toBeTruthy();
-    click(s.cashCount.print);
-    expect(onPrintClosing).toHaveBeenCalledTimes(1);
-    expect(world.service.getAccount(office.id).balance).toBe(tl(800));
-    expect(world.service.getAccount(world.till.id).balance).toBe(0);
-  });
-
-  test("a register without denominations is counted as a total; another register is chosen", async () => {
-    const world = screenWorld();
-    const gold = world.service.createAccount({
-      kind: "cash",
-      name: "İsviçre kasası",
-      currency: "CHF",
-      openingBalance: tl(5),
-      openingRate: 45_000_000 as never,
-    });
-    world.service.openSession({ accountId: gold.id, date: "2026-11-12" });
-    mount(<CashCountScreen />, { client: world.client });
-    await choose(/^Kasa/, "İsviçre kasası");
-    expect(await screen.findByLabelText(/^Sayım tutarı/)).toBeTruthy();
-    click(s.cashCount.close);
-    expect(
-      await screen.findByText(TREASURY_TEXTS.validation.invalidCount)
-    ).toBeTruthy();
-    expect(screen.getByTestId("cash-difference").textContent).toContain("–");
-  });
-
-  test("no cash register: says to add one", async () => {
-    const world = screenWorld();
-    const none = { ...world.client, listAccounts: () => Promise.resolve([]) };
-    mount(<CashCountScreen />, { client: none });
-    expect(await screen.findByText(s.cashCount.noCashAccount)).toBeTruthy();
   });
 });

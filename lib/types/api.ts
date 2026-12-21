@@ -148,6 +148,73 @@ type ReverseInput = {
   date?: string;
   reason?: string | null;
 };
+/** How a movement may be taken back now. */
+type MovementUndo =
+  /** By its counter-line (`reverseMovement`): its cash day is open and it is not paid out. */
+  | "reversal"
+  /**
+   * By a numbered `refund` today: the till closed the day of the receipt, the card receipt was
+   * paid out to the bank, or the money goes back from another account.
+   */
+  | "refund"
+  /** By an `adjustment` today with the same category: income or expense of a closed day. */
+  | "adjustment";
+/** Taking a movement back, whatever happened to it since. */
+type TakeBackInput = ReverseInput & {
+  /**
+   * The account the money goes back from (or into), in the movement's currency. Default the
+   * movement's own; for a card receipt already paid out, the bank it was paid out to.
+   */
+  accountId?: TreasuryAccountId | null;
+};
+/** Which movements to list, of every account. */
+type MovementListQuery = {
+  from?: string | null;
+  to?: string | null;
+  accountId?: TreasuryAccountId | null;
+  accountKinds?: readonly AccountKind[] | null;
+  kinds?: readonly string[] | null;
+  partyAccountId?: PartyAccountId | null;
+  /** The record the movement belongs to; both or neither. */
+  sourceType?: string | null;
+  sourceId?: string | null;
+  search?: string | null;
+  offset?: number;
+  /** Default 200, at most 1000. */
+  limit?: number;
+};
+/** A movement as a list of every account shows it. */
+type MovementListRow = Movement & {
+  accountName: string;
+  accountKind: AccountKind;
+  /** The refund or adjustment that took it back after its day closed, or null. */
+  takenBackBy: MovementId | null;
+  /** How `takeBack` would take it back, or null when it cannot. */
+  undo: MovementUndo | null;
+};
+/** One page of movements, newest first. */
+type MovementPage = {
+  rows: MovementListRow[];
+  /** Rows matching the query (all pages). */
+  total: number;
+};
+/** Whose down payments (kapora) to list. */
+type DownPaymentQuery = {
+  /** The record they were taken for (a work order, an appointment); both or neither. */
+  sourceType?: string | null;
+  sourceId?: string | null;
+  partyAccountId?: PartyAccountId | null;
+};
+/** A down payment still standing: not reversed, not refunded. */
+type DownPayment = Movement & {
+  /**
+   * What is not set off against a debt yet, in `openCurrency`: the party movement's open amount,
+   * or the whole amount without a party account.
+   */
+  open: Kurus;
+  /** The party account's currency, or the movement's without one. */
+  openCurrency: string;
+};
 /** Which accounts to list. */
 type AccountQuery = {
   kind?: AccountKind | null;
@@ -298,6 +365,11 @@ type OpenSessionInput = {
   date: string;
   /** Default the account's balance. */
   openingCount?: Kurus;
+  /** Why the count differs from the balance: required when it does. */
+  note?: string | null;
+  /** The lira rate of a foreign till's difference; default its last movement's. */
+  rate?: Rate6;
+  rateDate?: string | null;
 };
 /** Closing a cash register's shift. */
 type CloseSessionInput = {
@@ -310,6 +382,9 @@ type CloseSessionInput = {
   comparisons?: readonly ClosingComparison[];
   /** Required when the count differs from the expected. */
   note?: string | null;
+  /** The lira rate of a foreign till's difference and handover; default its last movement's. */
+  rate?: Rate6;
+  rateDate?: string | null;
   /** Write the difference as a `count_difference` movement, so the balance is the count. Default true. */
   postDifference?: boolean;
   /**
@@ -440,6 +515,14 @@ type ReceiptData = {
     currency: string;
   }[];
   createdBy: string | null;
+  /** How the receipt was taken back; left out while it stands. */
+  takenBack?: {
+    /** By its counter-line (`reversal`) or by a refund of a later day (`refund`). */
+    how: "reversal" | "refund";
+    date: string;
+    /** The refund's receipt number; null for a reversal. */
+    number: string | null;
+  };
 };
 /** What `rebuildBalances` found. */
 type BalanceCheck = {
@@ -707,7 +790,17 @@ type TreasuryApi = {
   recordPayment: (input: PartyMovementInput) => Movement;
   transfer: (input: TransferInput) => Movement[];
   reverseMovement: (id: MovementId, input?: ReverseInput) => Movement[];
+  /**
+   * Takes a movement back whatever happened since: its counter-lines while its day is open, else
+   * a numbered refund (a receipt, a down payment) or an adjustment (income, expense) today. A
+   * till that works with cash days is opened first when it is closed. Answers the lines written.
+   */
+  takeBack: (id: MovementId, input?: TakeBackInput) => Movement[];
   getMovement: (id: MovementId) => Movement;
+  /** The movements of every account, newest first, each with how it may be taken back. */
+  movements: (query?: MovementListQuery) => MovementPage;
+  /** The down payments that stand, oldest first, with what is still open of each. */
+  downPayments: (query?: DownPaymentQuery) => DownPayment[];
   statement: (query: StatementQuery) => Statement;
   receiptData: (movementId: MovementId) => ReceiptData;
   batchReceiptData: (batchId: BatchId) => ReceiptData;
@@ -727,6 +820,11 @@ type TreasuryApi = {
   currentSession: (accountId: TreasuryAccountId) => CashSession | null;
   sessionSummary: (sessionId: SessionId) => SessionSummary;
   closeSession: (input: CloseSessionInput) => CashSession;
+  /**
+   * Closes several tills in one transaction (lira, dollar and gold at one day end): every count
+   * first, then the handovers, so a till that receives another's cash is closed on its own.
+   */
+  closeSessions: (inputs: readonly CloseSessionInput[]) => CashSession[];
   listSessions: (query?: SessionQuery) => {
     rows: CashSession[];
     total: number;
@@ -852,6 +950,8 @@ export type {
   DepositQuery,
   DepositRefundInput,
   DimensionQuery,
+  DownPayment,
+  DownPaymentQuery,
   ExpectationQuery,
   Expectations,
   ExpectedSaleInput,
@@ -866,6 +966,10 @@ export type {
   TreasuryClient,
   TreasuryMethod,
   MovementInput,
+  MovementListQuery,
+  MovementListRow,
+  MovementPage,
+  MovementUndo,
   OpenSessionInput,
   PosPendingItem,
   PosSettlement,
@@ -877,5 +981,6 @@ export type {
   SettleExpectedInput,
   Statement,
   StatementQuery,
+  TakeBackInput,
   TransferInput,
 };

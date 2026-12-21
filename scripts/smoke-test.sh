@@ -3,7 +3,7 @@
 # package, installs the tarball into an empty project with its peers, loads every entry by its
 # published name as an ES module and as CommonJS, and runs real work through each: a migrated
 # file with domain-party's ledger, a receipt posted to a party and printed through doc-template, a
-# shift closed with its difference, the local client, and the accounts screen drawn on the
+# day closed and its receipt taken back, the local client, the day end (loading) and the accounts screen drawn on the
 # server. Run it after `npm run build`. Network access is needed for the peers.
 set -e
 
@@ -16,7 +16,7 @@ cd "$WORK"
 npm init -y >/dev/null
 npx --prefix "$ROOT" handijit-smoke-install "$ROOT" --tarball "$TARBALL" @handijitcom/app-kit \
   @handijitcom/data @handijitcom/date @handijitcom/decimal @handijitcom/tr @handijitcom/tr-codes \
-  @handijitcom/domain-party @handijitcom/doc-template @handijitcom/document-theme @handijitcom/ui \
+  @handijitcom/domain-party @handijitcom/doc-template @handijitcom/document-theme @handijitcom/report @handijitcom/ui \
   react react-dom react-bootstrap-icons
 
 test -f node_modules/@handijitcom/domain-treasury/build/styles.css
@@ -42,6 +42,7 @@ const party = createPartyStore(data, { cash: treasury.cashBridge });
 link.ledger = party.ledger;
 const ali = party.accounts.ensure(party.contacts.save({ kind: "customer", name: "Ali Veli" }).id).id;
 const till = treasury.createAccount({ kind: "cash", name: "Merkez kasa", openingBalance: 100_000 });
+const session = treasury.openSession({ accountId: till.id, date: "2026-11-12" });
 const receipt = treasury.recordReceipt({ accountId: till.id, amount: 50_000, date: "2026-11-12", partyAccountId: ali, method: "cash" });
 if (receipt.number !== "TH-2026-000001" || party.ledger.balance(ali).balance !== -50_000)
   throw new Error("ESM: the sqlite entry is broken");
@@ -49,15 +50,18 @@ const page = renderDocument(treasuryTemplates().receipt.source,
   receiptPrintData(treasury.receiptData(receipt.id), { company: { name: "Han Ticaret" } }), { title: "Makbuz", stylesheet: "" });
 if (!page.html.includes("TAHSİLAT MAKBUZU") || !page.html.includes("beş yüz Türk lirası"))
   throw new Error("ESM: the printed receipt is broken");
-const session = treasury.openSession({ accountId: till.id, date: "2026-11-12" });
 try {
   treasury.closeSession({ sessionId: session.id, date: "2026-11-12", counted: 140_000 });
   throw new Error("ESM: a difference without a note was closed");
 } catch (error) {
   if (!isTreasuryError(error) || error.details.reason !== "NOTE_REQUIRED") throw error;
 }
+treasury.closeSession({ sessionId: session.id, date: "2026-11-12", counted: 150_000 });
+const [refund] = treasury.takeBack(receipt.id, { reason: "Vazgeçti" });
+if (refund?.kind !== "refund" || party.ledger.balance(ali).balance !== 0)
+  throw new Error("ESM: a receipt of a closed day was not taken back");
 const client = asTreasuryClient(treasury);
-if ((await client.getAccount(till.id)).balance !== 150_000) throw new Error("ESM: the testing entry is broken");
+if ((await client.getAccount(till.id)).balance !== 100_000) throw new Error("ESM: the testing entry is broken");
 console.log("@handijitcom/domain-treasury, /sqlite, /testing: ESM OK");
 JS
 
@@ -67,7 +71,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { AppKitProvider } = require("@handijitcom/app-kit/react");
 const { TREASURY_TEXTS, validateAccountInput } = require("@handijitcom/domain-treasury");
 const { TREASURY_SCHEMA_VERSION } = require("@handijitcom/domain-treasury/sqlite");
-const { AccountsScreen, TreasuryProvider } = require("@handijitcom/domain-treasury/react");
+const { AccountsScreen, CashCloseWizard, TreasuryProvider } = require("@handijitcom/domain-treasury/react");
 const { asTreasuryClient } = require("@handijitcom/domain-treasury/testing");
 
 if (validateAccountInput({ kind: "cash", name: "" }, TREASURY_TEXTS).name !== TREASURY_TEXTS.validation.required)
@@ -77,6 +81,9 @@ if (TREASURY_SCHEMA_VERSION !== 1 || typeof asTreasuryClient !== "function")
 const html = renderToStaticMarkup(createElement(AppKitProvider, null,
   createElement(TreasuryProvider, { client: {} }, createElement(AccountsScreen))));
 if (!html.includes(TREASURY_TEXTS.screens.accounts.title)) throw new Error("CJS: the react entry is broken");
+const dayEnd = renderToStaticMarkup(createElement(AppKitProvider, null,
+  createElement(CashCloseWizard, { port: {}, onDone: () => undefined })));
+if (!dayEnd.includes('aria-busy="true"')) throw new Error("CJS: the day end is broken");
 console.log("@handijitcom/domain-treasury, /sqlite, /react, /testing: CJS OK");
 JS
 

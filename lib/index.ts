@@ -54,7 +54,13 @@ export type {
   TreasuryErrorCode,
   TreasuryRefusal,
 } from "./shared/errors";
+export { cashDayReport, collectedTodayTile } from "./shared/day-report";
+export type {
+  CashDayReportOptions,
+  CollectedTodayOptions,
+} from "./shared/day-report";
 export {
+  receiptLiveData,
   receiptPrintData,
   sessionPrintData,
   TREASURY_TEMPLATE_KEYS,
@@ -62,10 +68,12 @@ export {
 } from "./shared/print";
 export type {
   PrintCompany,
+  ReceiptLiveData,
   ReceiptPrintData,
   SessionPrintData,
   TreasuryLayout,
 } from "./shared/print";
+export { ACCOUNT_FIELDS } from "./shared/record-fields";
 export { TREASURY_TEXTS } from "./shared/texts";
 export type { TreasuryTextOverrides, TreasuryTexts } from "./shared/texts";
 export {

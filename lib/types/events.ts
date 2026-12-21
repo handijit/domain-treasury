@@ -29,6 +29,12 @@ type TreasuryEvent =
       reversal: Movement;
     }
   | {
+      /** A movement of a closed day (or paid out) taken back by a refund or an adjustment today. */
+      type: "treasury.movement_taken_back";
+      original: Movement;
+      movement: Movement;
+    }
+  | {
       type: "treasury.pos_settled";
       settlementId: string;
       movements: Movement[];

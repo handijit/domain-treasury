@@ -1,7 +1,9 @@
 import { mergeTexts } from "@handijitcom/app-kit";
+import { renderDocument } from "@handijitcom/doc-template";
 import { describe, expect, test } from "vitest";
 
 import {
+  receiptLiveData,
   receiptPrintData,
   sessionPrintData,
   TREASURY_TEMPLATE_KEYS,
@@ -187,7 +189,7 @@ describe("printed through @handijitcom/doc-template", () => {
     const html = renderClosing(summary, company, "closing", [
       { id: "dues", label: "Aidat", sign: "in", manual: true, internal: false },
     ]);
-    expect(html).toContain("KASA KAPANIŞ TUTANAĞI");
+    expect(html).toContain("GÜN SONU TUTANAĞI");
     expect(html).toContain("Aidat");
     expect(html).toContain("Z raporu");
     expect(html).toContain("eksik");
@@ -238,4 +240,55 @@ describe("printed through @handijitcom/doc-template", () => {
     );
     expect(html2).not.toContain("Z raporu");
   });
+});
+
+describe("a receipt taken back", () => {
+  test("is stamped, on the sheet and the roll, beside its number too", () => {
+    const refunded: ReceiptData = {
+      ...receipt,
+      takenBack: {
+        how: "refund",
+        date: "2026-11-13",
+        number: "TD-2026-000001",
+      },
+    };
+    expect(receiptLiveData(refunded)).toEqual({
+      document: {
+        subtitle: "TH-2026-000001 · İADE EDİLDİ · TD-2026-000001 · 13.11.2026",
+      },
+      stamp: "İADE EDİLDİ · TD-2026-000001 · 13.11.2026",
+    });
+    for (const layout of ["receipt", "receiptRoll"] as const)
+      expect(renderReceipt(refunded, company, layout)).toContain(
+        "<strong>İADE EDİLDİ · TD-2026-000001 · 13.11.2026</strong>"
+      );
+    expect(renderReceipt(receipt, company)).not.toContain("<strong>İADE");
+    const reversed: ReceiptData = {
+      ...receipt,
+      takenBack: { how: "reversal", date: "2026-11-12", number: null },
+    };
+    expect(renderReceipt(reversed, company)).toContain("İPTAL EDİLDİ");
+    expect(
+      receiptLiveData(reversed, {
+        texts: mergeTexts(TREASURY_TEXTS, { print: { reversed: "GEÇERSİZ" } }),
+      }).stamp
+    ).toBe("GEÇERSİZ");
+  });
+});
+
+test("the day end report prints the host's own lines", () => {
+  const { html } = renderDocument(
+    treasuryTemplates().closing.source,
+    sessionPrintData(summary, {
+      company,
+      lines: [{ label: "Kart toplamı", amount: 12_300 }],
+    }),
+    { title: "Gün sonu", stylesheet: "" }
+  );
+  expect(html).toContain(TREASURY_TEXTS.print.extraLines);
+  expect(html).toContain("Kart toplamı");
+  expect(html).toContain("123,00");
+  expect(renderClosing(summary, company)).not.toContain(
+    TREASURY_TEXTS.print.extraLines
+  );
 });

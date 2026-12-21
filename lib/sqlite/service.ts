@@ -1,7 +1,13 @@
 import type { CashBridge } from "@handijitcom/domain-party";
-import type { TreasuryApi } from "@handijitcom/domain-treasury";
+import type {
+  Account,
+  PartyAccountId,
+  TreasuryApi,
+} from "@handijitcom/domain-treasury";
 import type { DataContext } from "@handijitcom/data/sqlite";
 
+import type { AccountForInput } from "./account-for";
+import { createAccountFor } from "./account-for";
 import { createAccounts } from "./accounts";
 import { createCashBridge } from "./cash-bridge";
 import { createCheques } from "./cheques";
@@ -11,10 +17,13 @@ import { createCredit } from "./credit";
 import { createDeposits } from "./deposits";
 import { createDimensions } from "./dimensions";
 import { createIntermediary } from "./intermediary";
+import { createMovementList } from "./movement-list";
 import { createMovements } from "./movements";
+import { createPartyMerge } from "./party-merge";
 import { createReceiptBooks } from "./receipt-books";
 import { createReports } from "./reports";
 import { createSessions } from "./sessions";
+import { createTakeBack } from "./take-back";
 
 /**
  * The module's service: every method of `TreasuryApi`, synchronous, over the host's data context,
@@ -26,6 +35,20 @@ type TreasuryService = TreasuryApi & {
    * here.
    */
   cashBridge: CashBridge;
+  /**
+   * The account a payment method's money goes to or comes out of, ready to be written on: the
+   * till's day is open, and a file without an account of the kind gets one.
+   */
+  accountFor: (input: AccountForInput) => Account;
+  /**
+   * Moves everything of one party account to another, for domain-party's `onAccountMerge`.
+   * Answers how many rows moved per `table.column`.
+   */
+  movePartyAccount: (
+    fromId: PartyAccountId,
+    toId: PartyAccountId,
+    reason?: string | null
+  ) => Record<string, number>;
 };
 
 /**
@@ -50,6 +73,7 @@ const createTreasuryService = (
     assertPrinted: books.assertPrinted,
     reasonRequired: options.requireReversalReason === true,
   });
+  const sessions = createSessions(context, movements.api.transfer);
   const undo = {
     reverseLegs: movements.reverseLegs,
     reasonOf: movements.reasonOf,
@@ -57,8 +81,15 @@ const createTreasuryService = (
   const api: TreasuryApi = {
     ...createAccounts(context),
     ...movements.api,
+    ...createMovementList(context),
+    ...createTakeBack(context, {
+      reverseMovement: movements.api.reverseMovement,
+      openSession: sessions.openSession,
+      legsOf: movements.legsOf,
+      reasonOf: movements.reasonOf,
+    }),
     ...createCheques(context),
-    ...createSessions(context, movements.api.transfer),
+    ...sessions,
     ...createReports(context, () =>
       dimensions.api.listCategories({ includeInactive: true })
     ),
@@ -68,7 +99,12 @@ const createTreasuryService = (
     ...createIntermediary(context, undo),
     ...createDeposits(context, { ...undo, assertPrinted: books.assertPrinted }),
   };
-  return { ...api, cashBridge: createCashBridge(context, api) };
+  return {
+    ...api,
+    cashBridge: createCashBridge(context, api),
+    accountFor: createAccountFor(context, api),
+    movePartyAccount: createPartyMerge(context),
+  };
 };
 
 export { createTreasuryService };

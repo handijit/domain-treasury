@@ -20,6 +20,7 @@ import type {
   IncomeExpenseRow,
   TreasuryAccountId,
   TreasuryApi,
+  Movement,
   MovementId,
   PaymentMethod,
   ReceiptData,
@@ -41,6 +42,7 @@ import {
   toAccount,
   toMovement,
 } from "./rows";
+import { movementState } from "./undo";
 
 const DEFAULT_KINDS: readonly AccountKind[] = ["cash", "bank", "pos"];
 
@@ -360,6 +362,21 @@ const createReports = (
       return { checked: rows.length, fixed };
     });
 
+  /** How a receipt was taken back, for its printed stamp; nothing while it stands. */
+  const takenBackOf = (movement: Movement): Pick<ReceiptData, "takenBack"> => {
+    const id =
+      movement.reversedBy ?? movementState(context, movement.id).takenBackBy;
+    if (id === null) return {};
+    const { date, number } = context.movement(id);
+    return {
+      takenBack: {
+        how: movement.reversedBy === null ? "refund" : "reversal",
+        date,
+        number,
+      },
+    };
+  };
+
   const receiptData = (movementId: MovementId): ReceiptData => {
     const movement = context.movement(movementId);
     if (
@@ -393,6 +410,7 @@ const createReports = (
       documentRef: movement.documentRef,
       cheques: [],
       createdBy: movement.createdBy,
+      ...takenBackOf(movement),
     };
   };
 

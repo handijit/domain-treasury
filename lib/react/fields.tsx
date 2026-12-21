@@ -1,5 +1,7 @@
 import type { FieldErrors } from "@handijitcom/domain-treasury";
-import { fieldErrorsOf, isTreasuryError } from "@handijitcom/domain-treasury";
+import { fieldErrorsOf } from "@handijitcom/domain-treasury";
+import { messageOf as readableMessage } from "@handijitcom/app-kit";
+import { isServiceError } from "@handijitcom/data";
 import type { SelectOption } from "@handijitcom/ui";
 import {
   Alert,
@@ -262,8 +264,18 @@ type Submit = {
   refuse: (fields: FieldErrors) => void;
 };
 
-const useSubmit = (): Submit => {
-  const { messageOf, texts } = useTreasury();
+/** The save of a dialog that talks to a port: it needs no `TreasuryProvider`. */
+const usePortSubmit = (): Submit => {
+  const { failed } = useTreasuryTexts().screens.common;
+  return useSubmitWith(
+    useCallback((error: unknown) => readableMessage(error, failed), [failed])
+  );
+};
+
+const useSubmit = (): Submit => useSubmitWith(useTreasury().messageOf);
+
+const useSubmitWith = (messageOf: (error: unknown) => string): Submit => {
+  const texts = useTreasuryTexts();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<FieldErrors>({});
@@ -276,9 +288,7 @@ const useSubmit = (): Submit => {
         return await save();
       } catch (failure) {
         setError(messageOf(failure));
-        setFields(
-          isTreasuryError(failure) ? fieldErrorsOf(failure.fields) : {}
-        );
+        setFields(isServiceError(failure) ? fieldErrorsOf(failure.fields) : {});
         return undefined;
       } finally {
         setIsSaving(false);
@@ -306,6 +316,7 @@ export {
   NoteInput,
   ShownValue,
   TextInput,
+  usePortSubmit,
   useSubmit,
 };
 export type { Submit };
