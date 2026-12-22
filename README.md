@@ -208,7 +208,8 @@ treasury.downPayments({ partyAccountId: ali }); // the kapora still standing, wi
 ```
 
 `accountRecord` is the shape of `@handijitcom/engine-kit`'s `RecordService`; a save writes only the
-fields it gives, and a removal makes the account passive:
+fields it gives, and a removal makes the account passive. An
+import's undo takes an unused account away with its opening balance (`takeBackAccount`):
 
 ```ts
 serviceRecordOps(CASH_ACCOUNTS, accountRecord(treasury, { kinds: ["cash"] }));

@@ -58,7 +58,9 @@ const createMovementList = (
       );
     for (const word of searchWords(query.search ?? "", 8))
       add("m.search LIKE ?", `%${word}%`);
-    const from = `FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
+    // An account taken back has only its opening and the reversal, and no screen to open.
+    const from = `FROM treasury_movement m
+      JOIN treasury_account a ON a.id = m.account_id AND a.deleted_at IS NULL
       ${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`}`;
     const { total } = context.get<{ total: number }>(
       `SELECT COUNT(*) AS total ${from}`,

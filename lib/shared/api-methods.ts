@@ -46,6 +46,7 @@ const TREASURY_API_METHODS: readonly TreasuryMethod[] = [
   "createAccount",
   "updateAccount",
   "setAccountActive",
+  "takeBackAccount",
   "recordMovement",
   "recordReceipt",
   "recordPayment",

@@ -79,7 +79,7 @@ const createTreasuryService = (
     reasonOf: movements.reasonOf,
   };
   const api: TreasuryApi = {
-    ...createAccounts(context),
+    ...createAccounts(context, movements.api),
     ...movements.api,
     ...createMovementList(context),
     ...createTakeBack(context, {

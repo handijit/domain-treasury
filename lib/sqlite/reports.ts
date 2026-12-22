@@ -595,7 +595,8 @@ const createReports = (
          SUM(CASE WHEN m.amount < 0 THEN -m.amount ELSE 0 END) AS total_out,
          SUM(CASE WHEN m.amount_base > 0 THEN m.amount_base ELSE 0 END) AS in_base,
          SUM(CASE WHEN m.amount_base < 0 THEN -m.amount_base ELSE 0 END) AS out_base
-       FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
+       FROM treasury_movement m
+       JOIN treasury_account a ON a.id = m.account_id AND a.deleted_at IS NULL
        WHERE m.date = ?${only}
        GROUP BY m.account_id, 4 ORDER BY a.name, m.account_id, ${methodRankSql("method")}`,
       query.date,

@@ -799,6 +799,17 @@ type TreasuryApi = {
     version: number,
     isActive: boolean
   ) => Account;
+  /**
+   * Takes back an account opened by mistake: its opening balance is reversed, and an account that
+   * was never used is gone (`null`), its name and code free again. One with a movement, a cash day
+   * or another record of its own becomes passive instead, as `setAccountActive` makes it: refused
+   * while money stands on it. `reason` is written on the reversal.
+   */
+  takeBackAccount: (
+    id: TreasuryAccountId,
+    version: number,
+    reason?: string | null
+  ) => Account | null;
   getAccount: (id: TreasuryAccountId) => Account;
   listAccounts: (query?: AccountQuery) => Account[];
   recordMovement: (input: MovementInput) => Movement;

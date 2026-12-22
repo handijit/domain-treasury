@@ -226,7 +226,7 @@ describe("the accounts as a record", () => {
     expect(record.get(pos.id)).toBeNull();
   });
 
-  test("a removal makes it passive; an import's undo takes its opening balance back first", () => {
+  test("a removal makes it passive; an import's undo takes the account away with its opening balance", () => {
     const { service, record, save } = open();
     const till = save({ name: "Boş" });
     record.remove(till);
@@ -234,10 +234,7 @@ describe("the accounts as a record", () => {
     const imported = save({ name: "Aktarılan", opening_balance: tl(5) });
     expect(() => record.remove(imported)).toThrow(/sıfır değil/);
     record.undoInsert(imported);
-    expect(service.getAccount(imported.id as never)).toMatchObject({
-      balance: 0,
-      isActive: false,
-    });
+    expect(record.get(imported.id)).toBeNull();
     // Used since: the user's money keeps it.
     const used = save({ name: "Kullanılan", opening_balance: tl(5) });
     service.recordMovement({
@@ -247,6 +244,26 @@ describe("the accounts as a record", () => {
       date: "2026-11-12",
     });
     expect(() => record.undoInsert(used)).toThrow(/sıfır değil/);
+  });
+
+  test("an account taken back leaves nothing in the way of the same row again", () => {
+    const { record, save, service } = open();
+    const row = { name: "Merkez", code: "M1", opening_balance: tl(5) };
+    record.undoInsert(save(row));
+    record.undoInsert(save({ name: "Açılışsız", code: "M2" }));
+    expect(service.listAccounts({ includeInactive: true })).toEqual([]);
+    expect(service.movements().rows).toEqual([]);
+    const again = save(row);
+    expect(service.listAccounts().map(({ id }) => id)).toEqual([again.id]);
+    // Its cash day was opened: it stays, passive and without the money of the file.
+    const till = save({ name: "Kasa 2", opening_balance: tl(5) });
+    service.openSession({ accountId: till.id as never, date: "2026-11-12" });
+    record.undoInsert(till);
+    expect(service.getAccount(till.id as never)).toMatchObject({
+      balance: 0,
+      isActive: false,
+    });
+    expect(service.rebuildBalances()).toMatchObject({ fixed: [] });
   });
 
   test("a card starts with what is owed on it, a foreign account at its rate", () => {

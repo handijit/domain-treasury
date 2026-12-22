@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-22
+
+### Added
+
+- `takeBackAccount(id, version, reason?)`: an account opened by mistake goes with its opening balance when nothing
+  else names it (`null`; its name and code are free again), and becomes passive otherwise.
+
+### Fixed
+
+- `accountRecord(...).undoInsert` takes an unused account away: it stayed behind passive, and the same row could not
+  be imported again.
+
 ## [3.8.1] - 2026-12-22
 
 ### Fixed

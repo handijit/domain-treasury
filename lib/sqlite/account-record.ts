@@ -48,7 +48,7 @@ type AccountRecord = {
   ) => string;
   /** Makes the account passive: it keeps its history. */
   readonly remove: (item: RecordItem) => void;
-  /** Takes the opening balance an import wrote back first, then makes the account passive. */
+  /** An account nobody used is gone with its opening balance; a used one becomes passive. */
   readonly undoInsert: (item: RecordItem) => void;
 };
 
@@ -143,8 +143,7 @@ const accountRecord = (
     | "createAccount"
     | "updateAccount"
     | "setAccountActive"
-    | "statement"
-    | "reverseMovement"
+    | "takeBackAccount"
   >,
   { kinds = ACCOUNT_KINDS, texts: overrides, today }: AccountRecordOptions = {}
 ): AccountRecord => {
@@ -234,16 +233,11 @@ const accountRecord = (
       setActive(id, version, false);
     },
     undoInsert: ({ id, version }) => {
-      const live = treasury
-        .statement({ accountId: id as TreasuryAccountId })
-        .rows.filter(
-          (row) => row.reversedBy === null && row.reversalOf === null
-        );
-      // Anything but the import's own opening line is the user's: the balance then refuses.
-      const [opening] = live;
-      if (live.length === 1 && opening?.kind === "opening")
-        treasury.reverseMovement(opening.id, { reason: texts.importUndone });
-      setActive(id, version, false);
+      treasury.takeBackAccount(
+        id as TreasuryAccountId,
+        version,
+        texts.importUndone
+      );
     },
   };
 };

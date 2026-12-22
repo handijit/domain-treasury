@@ -1,5 +1,6 @@
 import { fillText } from "@handijitcom/app-kit";
 import { searchWords, uniqueKey } from "@handijitcom/data";
+import type { TableSpec } from "@handijitcom/data";
 import type { SqlValue } from "@handijitcom/data/sqlite";
 import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type {
@@ -8,6 +9,7 @@ import type {
   AccountKind,
   AccountPatch,
   AccountQuery,
+  MovementId,
   TreasuryAccountId,
   TreasuryApi,
 } from "@handijitcom/domain-treasury";
@@ -23,6 +25,29 @@ import { currencyLabelOf } from "@handijitcom/tr-codes";
 import type { Context } from "./context";
 import type { AccountRow } from "./rows";
 import { ACCOUNT_KIND_SQL, ACCOUNT_SELECT, toAccount } from "./rows";
+import { TREASURY_TABLES } from "./tables";
+
+/**
+ * Whether a record of the module names the account `?1`, but for its opening balance: every column
+ * that refers to an account is asked, so a new table is not forgotten. The balance is derived.
+ */
+const ACCOUNT_USED_SQL = Object.values<TableSpec>(TREASURY_TABLES)
+  .filter(({ name }) => name !== TREASURY_TABLES.balance.name)
+  .flatMap(({ columns, name }) =>
+    Object.entries(columns)
+      .filter(
+        ([, { references }]) => references === TREASURY_TABLES.account.name
+      )
+      .map(
+        ([column]) =>
+          `SELECT 1 FROM ${name} WHERE ${column} = ?1${
+            name === TREASURY_TABLES.movement.name
+              ? " AND kind <> 'opening'"
+              : ""
+          }`
+      )
+  )
+  .join(" UNION ALL ");
 
 const clean = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? "";
@@ -68,12 +93,14 @@ const sortAccounts = (accounts: Account[]): Account[] =>
   );
 
 const createAccounts = (
-  context: Context
+  context: Context,
+  { reverseMovement }: Pick<TreasuryApi, "reverseMovement">
 ): Pick<
   TreasuryApi,
   | "createAccount"
   | "updateAccount"
   | "setAccountActive"
+  | "takeBackAccount"
   | "getAccount"
   | "listAccounts"
 > => {
@@ -243,6 +270,28 @@ const createAccounts = (
       return context.account(id);
     });
 
+  const takeBackAccount = (
+    id: TreasuryAccountId,
+    version: number,
+    reason: string | null = null
+  ): Account | null =>
+    tx(() => {
+      const live = context.all<{ id: MovementId; kind: string }>(
+        `SELECT id, kind FROM treasury_movement
+         WHERE account_id = ? AND reversed_by IS NULL AND reversal_of IS NULL LIMIT 2`,
+        id
+      );
+      // Money the user wrote since keeps the opening balance too.
+      const [opening] = live;
+      if (live.length === 1 && opening?.kind === "opening")
+        reverseMovement(opening.id, { reason });
+      if (context.get(`${ACCOUNT_USED_SQL} LIMIT 1`, id) === undefined) {
+        stores.account.remove(id, version);
+        return null;
+      }
+      return setAccountActive(id, version, false);
+    });
+
   const listAccounts = ({
     kind,
     includeInactive,
@@ -279,6 +328,7 @@ const createAccounts = (
     createAccount,
     updateAccount,
     setAccountActive,
+    takeBackAccount,
     getAccount: (id) => context.account(id),
     listAccounts,
   };
