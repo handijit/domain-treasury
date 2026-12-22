@@ -28,7 +28,7 @@ with it.
   data's record store and journal; movements, cheque steps and deposit steps are only added, a
   mistake is reversed. The balance is a derived table that rebuilds. Amounts are
   `@handijitcom/decimal`'s scaled integers; a foreign amount carries its rate, its rate's day and
-  its lira value. One schema step; tables `treasury_`.
+  its lira value. Tables `treasury_`.
 - **The party ledger through its owner.** A receipt, a payment, a cheque step or a deposit posts
   to `@handijitcom/domain-party` through its `LedgerService` (`ledger` option), and the ledger's
   own collections write their cash side here through `cashBridge`. Neither writes the other's
@@ -329,7 +329,7 @@ A refusal is a `TreasuryError` (data's `ServiceError`) with an ORTAK §10 `code`
 - `addEndorsement` takes the cheque's version and returns the cheque's detail.
 - The HTML pages and ESC/POS slips of `/print` are doc-template templates in the pure entry.
 - Lists by kind and by method follow the declared order.
-- One schema step; no migration from the old program.
+- No migration from the old program.
 
 ## Bundle size
 

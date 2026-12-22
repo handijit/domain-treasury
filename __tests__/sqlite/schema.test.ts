@@ -1,8 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 
-import { columnsOf, SchemaTooNewError } from "@handijitcom/data";
+import { columnsOf, newId, SchemaTooNewError } from "@handijitcom/data";
 import {
   migrateDataTables,
+  migrateModule,
   savepointTransaction,
 } from "@handijitcom/data/sqlite";
 import { migratePartySchema } from "@handijitcom/domain-party/sqlite";
@@ -45,8 +46,8 @@ describe("the schema", () => {
       from: 0,
       to: TREASURY_SCHEMA_VERSION,
     });
-    expect(migrateTreasurySchema(db)).toEqual({ from: 1, to: 1 });
-    expect(treasurySchemaVersion(db)).toBe(1);
+    expect(migrateTreasurySchema(db)).toEqual({ from: 2, to: 2 });
+    expect(treasurySchemaVersion(db)).toBe(2);
     expect(treasuryTables(db)).toEqual(
       Object.values(TREASURY_TABLES)
         .map((table) => table.name)
@@ -85,7 +86,40 @@ describe("the schema", () => {
       },
     });
     expect(calls).toBe(1);
-    expect(treasurySchemaVersion(db)).toBe(1);
+    expect(treasurySchemaVersion(db)).toBe(2);
+  });
+
+  test("a file of the first release keeps its movements and reads settled lines by the index", () => {
+    const db = empty();
+    migrateModule(db, { name: "treasury", steps: [TREASURY_SCHEMA_SQL] });
+    db.exec("PRAGMA foreign_keys = OFF");
+    const line = newId();
+    db.prepare(
+      `INSERT INTO treasury_movement
+      (id, version, created_at, updated_at, account_id, date, kind, amount, currency, rate,
+       amount_base, statement_line_id)
+      VALUES (?, 1, '2026-12-01', '2026-12-01', ?, '2026-12-01', 'receipt', 500, 'TRY', 1000000,
+        500, ?)`
+    ).run(newId(), newId(), line);
+    expect(migrateTreasurySchema(db)).toEqual({ from: 1, to: 2 });
+    // As the README of `@handijitcom/matching` writes the host's query.
+    const settled = `SELECT statement_line_id AS line_id, amount FROM treasury_movement
+      WHERE statement_line_id IS NOT NULL AND deleted_at IS NULL
+        AND reversed_by IS NULL AND reversal_of IS NULL`;
+    expect({ ...db.prepare(settled).get() }).toEqual({
+      line_id: line,
+      amount: 500,
+    });
+    const plan = (
+      db
+        .prepare(
+          `EXPLAIN QUERY PLAN SELECT line_id, SUM(amount) FROM (${settled}) GROUP BY line_id`
+        )
+        .all() as { detail: string }[]
+    ).map((row) => row.detail);
+    expect(plan.join("\n")).toContain(
+      "USING INDEX treasury_movement_statement_line_idx"
+    );
   });
 
   test("tables newer than the package are refused and left alone", () => {

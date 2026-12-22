@@ -417,9 +417,19 @@ CREATE UNIQUE INDEX treasury_deposit_event_reverses_idx ON treasury_deposit_even
   WHERE reverses IS NOT NULL AND deleted_at IS NULL;
 `;
 
-/** The steps, in order: one for the first release. */
+/**
+ * Version 2: what is settled against the lines of a bank statement (`@handijitcom/matching`'s
+ * `settledSql`) reads only the movements that name one, not the whole ledger.
+ */
+const STATEMENT_LINE_INDEX_SQL = `
+CREATE INDEX treasury_movement_statement_line_idx ON treasury_movement (statement_line_id)
+  WHERE statement_line_id IS NOT NULL;
+`;
+
+/** The steps, in order; one that was released never changes, the next one is added after it. */
 const TREASURY_SCHEMA_STEPS: readonly ModuleStep[] = Object.freeze([
   TREASURY_SCHEMA_SQL,
+  STATEMENT_LINE_INDEX_SQL,
 ]);
 
 /** The version this package's service expects. */

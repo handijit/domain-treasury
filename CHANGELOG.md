@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-22
+
+### Fixed
+
+- Schema step 2: a partial index on `treasury_movement.statement_line_id`. Listing bank statement
+  lines with what is settled against them (`@handijitcom/matching`) read the whole ledger; it
+  reads only the movements that name a line now. No row changes.
+
 ## [3.0.0] - 2026-12-22
 
 ### Added

@@ -126,6 +126,7 @@ describe("the public surface", () => {
       layer: "domain",
       after: ["party"],
     });
-    expect(sqlite.TREASURY_SCHEMA_STEPS).toEqual([sqlite.TREASURY_SCHEMA_SQL]);
+    expect(sqlite.TREASURY_SCHEMA_STEPS).toHaveLength(2);
+    expect(sqlite.TREASURY_SCHEMA_STEPS[0]).toBe(sqlite.TREASURY_SCHEMA_SQL);
   });
 });
