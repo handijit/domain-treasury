@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-22
+
+### Fixed
+
+- `CashCloseWizard`: 3.1.2 drew the blockers and the count in narrow columns side by side; they stand
+  one above the other again.
+
 ## [3.1.2] - 2026-12-22
 
 ### Fixed

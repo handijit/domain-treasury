@@ -14,7 +14,7 @@
 }
 
 /* A till's step: what stands in the way above the count, one rhythm apart. */
-.hd-treasury-count {
+.hd-treasury-step {
   display: flex;
   flex-direction: column;
   gap: var(--hd-space-4);

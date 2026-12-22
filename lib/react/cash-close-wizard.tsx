@@ -426,7 +426,7 @@ const CashCloseWizard = ({
       return t.countMissing;
     },
     render: () => (
-      <div className="hd-treasury-count">
+      <div className="hd-treasury-step">
         {index === 0 && <Blockers blockers={blockers} />}
         <TillCount
           till={till}
