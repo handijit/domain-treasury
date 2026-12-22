@@ -41,6 +41,9 @@ import type { ReactElement } from "react";
 import { Choice, TextInput } from "./fields";
 import { useTreasuryTexts } from "./provider";
 
+/** How long the notice of a closed day offers its printout; its report prints it afterwards. */
+const PRINT_OFFER_MS = 10_000;
+
 /** A till to close, as the program gives it. */
 type CashCloseTill = {
   /** The till's account. */
@@ -541,19 +544,20 @@ const CashCloseWizard = ({
       throw new Error(messageOf(cause, failed), { cause });
     }
     const { print } = port;
-    toast.success(t.closed, {
-      duration: 0,
-      ...(print === undefined
-        ? {}
+    toast.success(
+      t.closed,
+      print === undefined
+        ? undefined
         : {
+            duration: PRINT_OFFER_MS,
             action: {
               label: t.print,
               onClick: () => {
                 print(counts.map((count) => count.sessionId));
               },
             },
-          }),
-    });
+          }
+    );
     onDone();
   };
 

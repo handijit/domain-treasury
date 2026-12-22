@@ -195,7 +195,7 @@ describe("the day end wizard", () => {
       handoverAmount: tl(1_000),
     });
     // No printing in this program: the notice offers none.
-    expect(success.mock.calls[0]?.[1]).toEqual({ duration: 0 });
+    expect(success.mock.calls[0]?.[1]).toBeUndefined();
   });
 
   test("lira, dollars and gold: a step each in its own unit, the program's own step, one close", async () => {

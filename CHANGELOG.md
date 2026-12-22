@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.6.2] - 2026-12-22
+
+### Fixed
+
+- The notice of a closed day goes by itself (10 seconds with its printout, else the usual time); it
+  stayed over the page until it was closed by hand.
+
 ## [3.6.1] - 2026-12-22
 
 ### Fixed
