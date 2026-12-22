@@ -22,6 +22,12 @@ type CashDayReportOptions = DayMoneyOptions & {
   group?: string;
   /** What who pays is called ("Müşteri", "Danışan"); default the texts'. */
   partyLabel?: string;
+  /**
+   * More movement kinds the day's money is made of, each as its own line: the program's own (a
+   * tip) with its label, or `{ id: "refund" }` for every refund, not only the ones that took a
+   * receipt back. Default none.
+   */
+  kinds?: readonly { readonly id: string; readonly label?: string }[];
 };
 
 type CollectedTodayOptions = DayMoneyOptions & {
@@ -62,6 +68,7 @@ const cashDayReport = ({
   group,
   restricted,
   partyLabel,
+  kinds: extraKinds = [],
   texts = TREASURY_TEXTS,
 }: CashDayReportOptions): ReportDefinition => {
   const t = texts.dayReport;
@@ -69,9 +76,14 @@ const cashDayReport = ({
   const methods = PAYMENT_METHODS.map(
     (value) => [value, texts.methods[value]] as const
   );
-  const kinds = [...REPORT_KINDS, "refund"].map(
-    (kind) => [kind, texts.movementKinds[kind] ?? kind] as const
+  const kinds = [
+    ...[...REPORT_KINDS, "refund"].map((id) => ({ id })),
+    ...extraKinds,
+  ].map(
+    ({ id: kind, label }: { id: string; label?: string }) =>
+      [kind, label ?? texts.movementKinds[kind] ?? kind] as const
   );
+  const counted = [...REPORT_KINDS, ...extraKinds.map((kind) => kind.id)];
   return {
     id,
     title: t.title,
@@ -87,7 +99,7 @@ const cashDayReport = ({
       FROM treasury_movement m JOIN treasury_account acc ON acc.id = m.account_id
       LEFT JOIN party_account pa ON pa.id = m.party_account_id
       WHERE m.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reversal_of IS NULL
-        AND (m.kind IN (${REPORT_KINDS.map(quoted).join(", ")}) OR (${RECEIPT_REFUND}))`,
+        AND (m.kind IN (${counted.map(quoted).join(", ")}) OR (${RECEIPT_REFUND}))`,
     rowKey: "id",
     columns: [
       { key: "day", label: t.day, kind: "date", sort: true, width: 12 },

@@ -162,7 +162,7 @@ flow (`findTransition`, `nextStatuses`, `commonNextStatuses`), the cash count (`
 …), the refusals (`TreasuryError`, `treasuryError`, `isTreasuryError`, `TREASURY_REFUSAL_CODES`),
 the texts (`TREASURY_TEXTS`), the printed layouts (`treasuryTemplates`, `receiptPrintData`,
 `receiptLiveData`, `sessionPrintData`), the day's money for
-`@handijitcom/report` (`cashDayReport`, `collectedTodayTile`), the account record's fields
+`@handijitcom/report` (`cashDayReport`, whose `kinds` adds a program's own movements, `collectedTodayTile`), the account record's fields
 (`ACCOUNT_FIELDS`) and the IPC bridge (`createTreasuryClient`, `createTreasuryDispatcher`,
 `TREASURY_API_METHODS`, `TREASURY_WRITE_METHODS`).
 

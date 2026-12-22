@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-22
+
+### Added
+
+- `cashDayReport({ kinds })`: more movement kinds in the day's money, each its own line: a
+  program's own kind with its label (a tip), or `{ id: "refund" }` for the refunds of sales too.
+
 ## [3.0.1] - 2026-12-22
 
 ### Fixed

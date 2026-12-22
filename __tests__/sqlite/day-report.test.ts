@@ -140,4 +140,38 @@ describe("the day's money for @handijitcom/report", () => {
       collectedTodayTile({ id: "y", title: "Kasa", restricted: "money" })
     ).toMatchObject({ title: "Kasa", restricted: "money" });
   });
+
+  test("the kinds a program adds are lines of their own", () => {
+    const { db, service, ali } = setup({
+      extraMovementKinds: [
+        { id: "tip", sign: "in", manual: true, internal: false },
+      ],
+    });
+    const till = service.accountFor({ method: "cash" });
+    for (const [kind, amount] of [
+      ["collection", 100],
+      ["tip", 20],
+      ["refund", 30],
+    ] as const)
+      service.recordMovement({
+        accountId: till.id,
+        kind,
+        amount: tl(amount),
+        date: DAY,
+        method: "cash",
+        ...(kind === "tip" ? { partyName: "Ali" } : { partyAccountId: ali }),
+      });
+    const { total, rows } = rowsOf(
+      db,
+      cashDayReport({
+        id: "cash-day",
+        kinds: [{ id: "tip", label: "Bahşiş" }, { id: "refund" }],
+      }),
+      { grouping: null, filters: { period: { from: DAY, to: DAY } } }
+    );
+    expect(total).toBe(tl(90));
+    expect(rows.map((row) => row["kind_label"])).toEqual(
+      expect.arrayContaining(["Tahsilat", "Bahşiş", "İade"])
+    );
+  });
 });
