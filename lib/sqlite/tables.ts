@@ -416,11 +416,30 @@ const chequeEvent = defineTable({
       specName: "hareket_id",
     },
     party_movement_ids: { type: "json", specName: "cari_hareket_idleri" },
+    fee_movement_id: {
+      type: "id",
+      nullable: true,
+      references: "treasury_movement",
+      specName: "masraf_hareket_id",
+    },
+    reverses: {
+      type: "id",
+      nullable: true,
+      references: "treasury_cheque_event",
+      specName: "geri_alinan_id",
+    },
+    bank_note: { type: "text", nullable: true, specName: "banka_serhi" },
+    bank_liability: {
+      type: "integer",
+      nullable: true,
+      scale: "kurus",
+      specName: "banka_sorumluluk_tutari",
+    },
     note: { type: "text", nullable: true, specName: "aciklama" },
     created_by: { type: "text", nullable: true, specName: "olusturan" },
   },
   description:
-    "A cheque's history step by step, with the movement and the ledger movements each step wrote.",
+    "A cheque's history step by step, with the movement, the charge and the ledger movements each step wrote; a step taken back stays, with the later one that took it back.",
 });
 
 const balance = defineTable({

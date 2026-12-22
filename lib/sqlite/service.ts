@@ -23,7 +23,7 @@ import { createPartyMerge } from "./party-merge";
 import { createReceiptBooks } from "./receipt-books";
 import { createReports } from "./reports";
 import { createSessions } from "./sessions";
-import { createTakeBack } from "./take-back";
+import { createTakeBack, createTillOpener } from "./take-back";
 
 /**
  * The module's service: every method of `TreasuryApi`, synchronous, over the host's data context,
@@ -88,7 +88,10 @@ const createTreasuryService = (
       legsOf: movements.legsOf,
       reasonOf: movements.reasonOf,
     }),
-    ...createCheques(context),
+    ...createCheques(context, {
+      ...undo,
+      openTill: createTillOpener(context, sessions.openSession),
+    }),
     ...sessions,
     ...createReports(context, () =>
       dimensions.api.listCategories({ includeInactive: true })

@@ -426,10 +426,24 @@ CREATE INDEX treasury_movement_statement_line_idx ON treasury_movement (statemen
   WHERE statement_line_id IS NOT NULL;
 `;
 
+/**
+ * Version 3: a cheque's step names the charge it wrote and the step it takes back; a dishonour
+ * keeps the bank's note on the leaf and the amount the bank answers for (Law 5941 article 3).
+ */
+const CHEQUE_STEP_SQL = `
+ALTER TABLE treasury_cheque_event ADD COLUMN fee_movement_id TEXT REFERENCES treasury_movement (id);
+ALTER TABLE treasury_cheque_event ADD COLUMN reverses TEXT REFERENCES treasury_cheque_event (id);
+ALTER TABLE treasury_cheque_event ADD COLUMN bank_note TEXT;
+ALTER TABLE treasury_cheque_event ADD COLUMN bank_liability INTEGER CHECK (bank_liability >= 0);
+CREATE UNIQUE INDEX treasury_cheque_event_reverses_idx ON treasury_cheque_event (reverses)
+  WHERE reverses IS NOT NULL AND deleted_at IS NULL;
+`;
+
 /** The steps, in order; one that was released never changes, the next one is added after it. */
 const TREASURY_SCHEMA_STEPS: readonly ModuleStep[] = Object.freeze([
   TREASURY_SCHEMA_SQL,
   STATEMENT_LINE_INDEX_SQL,
+  CHEQUE_STEP_SQL,
 ]);
 
 /** The version this package's service expects. */

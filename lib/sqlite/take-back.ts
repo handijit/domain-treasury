@@ -28,17 +28,13 @@ type TakeBackHelpers = Pick<TreasuryApi, "reverseMovement" | "openSession"> & {
   reasonOf: (reason: string | null | undefined) => string | null;
 };
 
-const createTakeBack = (
-  context: Context,
-  { reverseMovement, openSession, legsOf, reasonOf }: TakeBackHelpers
-): Pick<TreasuryApi, "takeBack"> => {
-  const { tx, texts, fail, invalid } = context;
-
-  /**
-   * Opens a till that works with cash days and is closed now: money that moved while it was
-   * closed would show again as a difference at its next count.
-   */
-  const openTill = (accountId: TreasuryAccountId): void => {
+/**
+ * Opens a till that works with cash days and is closed now: money that moved while it was
+ * closed would show again as a difference at its next count.
+ */
+const createTillOpener =
+  (context: Context, openSession: TreasuryApi["openSession"]) =>
+  (accountId: TreasuryAccountId): void => {
     if (context.openSessionId(accountId) !== null) return;
     const hasDays = context.get(
       "SELECT 1 FROM treasury_session WHERE account_id = ? AND deleted_at IS NULL LIMIT 1",
@@ -47,6 +43,14 @@ const createTakeBack = (
     if (hasDays !== undefined)
       openSession({ accountId, date: context.today() });
   };
+
+const createTakeBack = (
+  context: Context,
+  { reverseMovement, openSession, legsOf, reasonOf }: TakeBackHelpers
+): Pick<TreasuryApi, "takeBack"> => {
+  const { tx, texts, fail, invalid } = context;
+
+  const openTill = createTillOpener(context, openSession);
 
   /** The bank a card receipt was paid out to; none when the commission took all of it. */
   const payoutBank = (original: Movement): TreasuryAccountId | null =>
@@ -135,4 +139,4 @@ const createTakeBack = (
   return { takeBack };
 };
 
-export { createTakeBack };
+export { createTakeBack, createTillOpener };

@@ -255,6 +255,10 @@ type ChequeEventRow = {
   party_account_id: PartyAccountId | null;
   movement_id: MovementId | null;
   party_movement_ids: string;
+  fee_movement_id: MovementId | null;
+  reverses: ChequeEventId | null;
+  bank_note: string | null;
+  bank_liability: Kurus | null;
   note: string | null;
   created_at: string;
   created_by: string | null;
@@ -271,6 +275,10 @@ const toChequeEvent = (row: ChequeEventRow): ChequeEvent => ({
   partyAccountId: row.party_account_id,
   movementId: row.movement_id,
   partyMovementIds: JSON.parse(row.party_movement_ids) as PartyMovementId[],
+  feeMovementId: row.fee_movement_id,
+  reverses: row.reverses,
+  bankNote: row.bank_note,
+  bankLiability: row.bank_liability,
   note: row.note,
   createdAt: row.created_at,
   createdBy: row.created_by,

@@ -5,6 +5,7 @@ import {
   uniqueKey,
 } from "@handijitcom/data";
 import type { SqlValue } from "@handijitcom/data/sqlite";
+import type { Movement as PartyMovement } from "@handijitcom/domain-party";
 import { asKurus, BASE_CURRENCY, sum } from "@handijitcom/decimal";
 import type { Kurus, Rate6 } from "@handijitcom/decimal";
 import type {
@@ -17,12 +18,14 @@ import type {
   Cheque,
   ChequeDetail,
   ChequeEntryInput,
+  ChequeEvent,
   ChequeEventId,
   ChequeId,
   ChequeInput,
   ChequePage,
   ChequeQuery,
   ChequeRisk,
+  ChequeTransition,
   ChequeTransitionInput,
   ChequeTransitionResult,
   Endorsement,
@@ -30,7 +33,9 @@ import type {
   FieldErrors,
   TreasuryAccountId,
   TreasuryApi,
+  Movement,
   MovementId,
+  ReverseInput,
 } from "@handijitcom/domain-treasury";
 import {
   CHEQUE_DIRECTIONS,
@@ -58,6 +63,7 @@ import {
   toChequeEvent,
   toEndorsement,
 } from "./rows";
+import { movementState } from "./undo";
 
 const clean = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? "";
@@ -78,12 +84,25 @@ const serialKeyOf = (item: {
 }): string =>
   `${item.kind}|${uniqueKey(item.serialNo)}|${uniqueKey(item.bankName ?? "")}`;
 
+/** What the steps' taking back shares with the movements'. */
+type ChequeHelpers = {
+  reverseLegs: (
+    legs: readonly Movement[],
+    date: string,
+    reason: string | null
+  ) => Movement[];
+  reasonOf: (reason: string | null | undefined) => string | null;
+  openTill: (accountId: TreasuryAccountId) => void;
+};
+
 const createCheques = (
-  context: Context
+  context: Context,
+  { openTill, reasonOf, reverseLegs }: ChequeHelpers
 ): Pick<
   TreasuryApi,
   | "enterCheques"
   | "transitionCheques"
+  | "takeBackChequeStep"
   | "getCheque"
   | "listCheques"
   | "addEndorsement"
@@ -158,11 +177,15 @@ const createCheques = (
     date: string;
     from: Cheque["status"] | null;
     to: Cheque["status"];
-    batchId: BatchId;
+    batchId: BatchId | null;
     accountId: TreasuryAccountId | null;
     partyAccountId: PartyAccountId | null;
     movementId: MovementId | null;
     partyMovementIds: readonly PartyMovementId[];
+    feeMovementId?: MovementId | null;
+    reverses?: ChequeEventId;
+    bankNote?: string | null;
+    bankLiability?: Kurus | null;
     note: string | null;
   }): void => {
     stores.chequeEvent.insert({
@@ -176,6 +199,10 @@ const createCheques = (
       party_account_id: event.partyAccountId,
       movement_id: event.movementId,
       party_movement_ids: [...event.partyMovementIds],
+      fee_movement_id: event.feeMovementId ?? null,
+      reverses: event.reverses ?? null,
+      bank_note: event.bankNote ?? null,
+      bank_liability: event.bankLiability ?? null,
       note: event.note,
       created_by: context.user(),
     });
@@ -384,6 +411,13 @@ const createCheques = (
       const fee = input.fee ?? 0;
       if (!Number.isSafeInteger(fee) || fee < 0)
         fields.fee = texts.validation.amountPositive;
+      const isDishonour = input.to === "bounced";
+      const bankLiability = isDishonour ? (input.bankLiability ?? null) : null;
+      if (
+        bankLiability !== null &&
+        (!Number.isSafeInteger(bankLiability) || bankLiability < 0)
+      )
+        fields.bankLiability = texts.validation.amountPositive;
       const rate = input.rate;
       if (
         rate !== null &&
@@ -429,6 +463,7 @@ const createCheques = (
         eventId: ChequeEventId;
         accountId: TreasuryAccountId | null;
         movementId: MovementId | null;
+        feeMovementId: MovementId | null;
         partyMovementIds: PartyMovementId[];
       }[] = [];
       rows.forEach((row, index) => {
@@ -521,9 +556,10 @@ const createCheques = (
             chequeId: row.id,
           }).id;
         }
+        let feeMovementId: MovementId | null = null;
         if (transition.fee && fee > 0) {
           const target = account as NonNullable<typeof account>;
-          context.insertMovement({
+          feeMovementId = context.insertMovement({
             accountId: target.id,
             kind: "bank_charge",
             amount: asKurus(-fee),
@@ -537,7 +573,7 @@ const createCheques = (
             chequeId: row.id,
             // The bank has already taken it: a charge is a fact, not a request.
             skipBalanceCheck: true,
-          });
+          }).id;
         }
         const isEndorsed = transition.to === "endorsed";
         const atParty = transition.location === "party";
@@ -579,6 +615,7 @@ const createCheques = (
           eventId,
           accountId: account?.id ?? null,
           movementId,
+          feeMovementId,
           partyMovementIds,
         });
       });
@@ -605,6 +642,9 @@ const createCheques = (
           partyAccountId: atParty ? partyAccountId : null,
           movementId: item.movementId,
           partyMovementIds: item.partyMovementIds,
+          feeMovementId: item.feeMovementId,
+          bankNote: isDishonour ? clean(input.bankNote) : null,
+          bankLiability,
           note,
         });
         context.emit({
@@ -615,6 +655,177 @@ const createCheques = (
         });
       });
       return { batch, cheques: updated };
+    });
+
+  /** Money a step wrote, taken back: its counter-line, or an adjustment once its day is closed. */
+  const takeMoneyBack = (
+    id: MovementId,
+    date: string,
+    reason: string | null
+  ): void => {
+    const line = context.movement(id);
+    openTill(line.accountId);
+    if (!movementState(context, id).isDayClosed) {
+      reverseLegs([line], date, reason);
+      return;
+    }
+    context.insertMovement({
+      accountId: line.accountId,
+      kind: "adjustment",
+      amount: asKurus(-line.amount),
+      amountBase: asKurus(-line.amountBase),
+      date,
+      rate: line.rate,
+      rateDate: line.rateDate,
+      method: line.method,
+      partyAccountId: line.partyAccountId,
+      partyName: line.partyName,
+      documentRef: line.documentRef,
+      description: reason ?? line.description,
+      chequeId: line.chequeId,
+      documentRefType: SOURCE.movement,
+      documentRefId: line.id,
+    });
+  };
+
+  /** The posting a step had reversed, written again. Its source is free: what named it is gone. */
+  const postAgain = (original: PartyMovement, date: string): PartyMovementId =>
+    context.ledger().post({
+      accountId: original.accountId,
+      date,
+      dueDate: original.dueDate,
+      kind: original.kind,
+      side: original.side,
+      amount: original.amount,
+      ...(original.currency === BASE_CURRENCY
+        ? {}
+        : { rate: original.rate, rateDate: original.rateDate }),
+      amountBase: original.amountBase,
+      sourceType: original.sourceType as string,
+      sourceId: original.sourceId as string,
+      reference: original.reference,
+      description: original.description,
+    }).id;
+
+  const takeBackChequeStep = (
+    id: ChequeId,
+    input: ReverseInput = {}
+  ): ChequeDetail | null =>
+    tx(() => {
+      const row = chequeRow(id);
+      const { endorsements, events } = getCheque(id);
+      const takenBack = new Set(events.map(({ reverses }) => reverses));
+      const standing = events.filter(
+        (event) => event.reverses === null && !takenBack.has(event.id)
+      );
+      // A cheque lives as long as its entry stands: there is always a last step.
+      const last = standing.at(-1) as ChequeEvent;
+      const before = standing.at(-2) ?? null;
+      const date = input.date ?? context.today();
+      if (!isCalendarDate(date) || date < last.date)
+        invalid({ date: texts.validation.invalidDate });
+      const reason = reasonOf(input.reason);
+      const eventId = newId<"treasury.cheque_event">();
+      for (const movement of [last.movementId, last.feeMovementId])
+        if (movement !== null) takeMoneyBack(movement, date, reason);
+      const posting = {
+        entry: row.entry_party_movement_id,
+        endorse: row.endorse_party_movement_id,
+      };
+      const ledger = context.ledger;
+      const partyMovementIds = last.partyMovementIds.map((movement) => {
+        const { reversalOf, side } = ledger().get(movement) as PartyMovement;
+        const original =
+          reversalOf === null
+            ? null
+            : (ledger().get(reversalOf) as PartyMovement);
+        // A received cheque is the customer's credit; the debit is of whom it was endorsed to.
+        const of =
+          row.direction === "received" && (original?.side ?? side) === "debit"
+            ? "endorse"
+            : "entry";
+        const written =
+          original === null
+            ? // The one that stands now: the step's own may have been reversed and written again.
+              (context.reverseParty(
+                posting[of],
+                date,
+                reason
+              ) as PartyMovementId)
+            : postAgain(original, date);
+        posting[of] = original === null ? null : written;
+        return written;
+      });
+      if (last.toStatus === "endorsed") {
+        const { id: own } = endorsements.findLast(
+          (each) =>
+            each.date === last.date && each.name === row.location_party_name
+        ) as Endorsement;
+        stores.endorsement.remove(
+          own,
+          stores.endorsement.require(own).version as number
+        );
+      }
+      if (before === null) stores.cheque.remove(id, row.version);
+      else {
+        // Where the step before it had left the cheque.
+        const came =
+          before.fromStatus === null
+            ? null
+            : (findTransition(
+                row.direction,
+                before.fromStatus,
+                before.toStatus
+              ) as ChequeTransition);
+        const location =
+          came?.location ??
+          (row.direction === "issued" ? "party" : "portfolio");
+        const isEndorsed = before.toStatus === "endorsed";
+        const atParty = location === "party";
+        stores.cheque.update(id, row.version, {
+          status: before.toStatus,
+          location,
+          location_account_id:
+            came?.needs === "account" ? before.accountId : null,
+          location_party_account_id: isEndorsed
+            ? before.partyAccountId
+            : atParty
+              ? row.party_account_id
+              : null,
+          location_party_name: isEndorsed
+            ? context.get<{ name: string }>(
+                "SELECT party_name AS name FROM treasury_batch WHERE id = ?",
+                before.batchId
+              )?.name
+            : atParty
+              ? row.party_name
+              : null,
+          entry_party_movement_id: posting.entry,
+          endorse_party_movement_id: posting.endorse,
+        });
+      }
+      insertEvent({
+        id: eventId,
+        chequeId: id,
+        date,
+        from: last.toStatus,
+        to: before?.toStatus ?? last.toStatus,
+        batchId: null,
+        accountId: last.accountId,
+        partyAccountId: last.partyAccountId,
+        movementId: null,
+        partyMovementIds,
+        reverses: last.id,
+        note: reason,
+      });
+      const detail = before === null ? null : getCheque(id);
+      context.emit({
+        type: "treasury.cheque_step_taken_back",
+        chequeId: id,
+        cheque: detail?.cheque ?? null,
+        takenBack: last,
+      });
+      return detail;
     });
 
   const getCheque = (id: ChequeId): ChequeDetail => {
@@ -745,6 +956,7 @@ const createCheques = (
   return {
     enterCheques,
     transitionCheques,
+    takeBackChequeStep,
     getCheque,
     listCheques,
     addEndorsement,

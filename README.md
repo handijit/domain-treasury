@@ -148,6 +148,10 @@ party.ledger.balance(ali).balance; // -50000: the customer has 500,00 TL with us
   which of these applies (`undo`).
 - **Cheques and notes** move by `CHEQUE_TRANSITIONS`; each step is a batch (bordro) with its
   number (`BR-…`), its party postings, its account movement and charge.
+  `takeBackChequeStep(id)` takes the last standing step back: its money and charge by counter-lines
+  (an adjustment today when the till's day is closed), its party postings, and the cheque to where
+  it was; an entry taken back removes the cheque. A dishonour keeps the bank's note and what the
+  bank answers for (`bankNote`, `bankLiability`) on its step.
 - **An endorser** is a row of its cheque: `addEndorsement(chequeId, version, input)` takes the
   cheque's version and moves it, so two people never add to the chain at once.
 

@@ -295,6 +295,14 @@ type ChequeEvent = {
   movementId: MovementId | null;
   /** The ledger movements the step wrote in `@handijitcom/domain-party`, reversals included. */
   partyMovementIds: PartyMovementId[];
+  /** The bank charge the step wrote. */
+  feeMovementId: MovementId | null;
+  /** The step this one takes back (`takeBackChequeStep`). */
+  reverses: ChequeEventId | null;
+  /** What the bank wrote on a dishonoured cheque (karşılıksız şerhi). */
+  bankNote: string | null;
+  /** What the bank answers for of a dishonoured cheque, in the cheque's currency. */
+  bankLiability: Kurus | null;
   note: string | null;
   createdAt: string;
   createdBy: string | null;

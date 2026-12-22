@@ -161,6 +161,7 @@ const createMovements = (
         documentRef: leg.number ?? leg.documentRef,
         description: reason ?? leg.description,
         groupId: leg.groupId,
+        chequeId: leg.chequeId,
         reversalOf: leg.id,
         sourceType: leg.sourceType,
         sourceId: leg.sourceId,

@@ -710,3 +710,220 @@ describe("reading the portfolio", () => {
     ).toBe("BATCH_NOT_FOUND");
   });
 });
+
+describe("taking a step back", () => {
+  type World = ReturnType<typeof world>;
+  const back = ({ service }: World, id: ChequeId, input = {}) =>
+    service.takeBackChequeStep(id, input);
+  const DAY = "2026-11-12";
+
+  test("each step of a received cheque, down to its entry", () => {
+    const w = world();
+    const { service, ali, supplier, bank, balanceOf, enter, events } = w;
+    const { id } = enter("G1");
+    const move = (
+      to: Parameters<typeof service.transitionCheques>[0]["to"],
+      more = {}
+    ) => service.transitionCheques({ chequeIds: [id], to, date: DAY, ...more });
+    const bankOf = () => service.getAccount(bank.id).balance;
+
+    move("sent_for_collection", { accountId: bank.id });
+    move("bounced", {
+      fee: tl(20),
+      bankNote: "Karşılığı yoktur",
+      bankLiability: tl(500),
+    });
+    expect(service.getCheque(id).events.at(-1)).toMatchObject({
+      bankNote: "Karşılığı yoktur",
+      bankLiability: tl(500),
+      reverses: null,
+    });
+    expect(balanceOf(ali)).toBe(0);
+    expect(bankOf()).toBe(tl(4_980));
+
+    // The dishonour goes: the cheque is at its bank again, the charge and the debt are undone.
+    const sent = back(w, id, { reason: "yanlış evrak" });
+    expect(sent?.cheque).toMatchObject({
+      status: "sent_for_collection",
+      location: "bank_collection",
+      locationAccountId: bank.id,
+    });
+    expect(balanceOf(ali)).toBe(tl(-1_000));
+    expect(bankOf()).toBe(tl(5_000));
+    expect(sent?.events.at(-1)).toMatchObject({
+      note: "yanlış evrak",
+      fromStatus: "bounced",
+      toStatus: "sent_for_collection",
+      reverses: sent?.events.at(-2)?.id,
+    });
+
+    move("collected", { fee: tl(5) });
+    expect(bankOf()).toBe(tl(5_995));
+    expect(back(w, id)?.cheque.status).toBe("sent_for_collection");
+    expect(bankOf()).toBe(tl(5_000));
+
+    // Bounced and collected after all: the posting written again as cash goes with it.
+    move("bounced");
+    move("collected", { accountId: bank.id });
+    expect(balanceOf(ali)).toBe(tl(-1_000));
+    expect(back(w, id)?.cheque).toMatchObject({
+      status: "bounced",
+      location: "portfolio",
+      locationAccountId: null,
+    });
+    expect(balanceOf(ali)).toBe(0);
+    back(w, id);
+    expect(back(w, id)?.cheque).toMatchObject({
+      status: "in_portfolio",
+      locationAccountId: null,
+    });
+
+    move("endorsed", { partyAccountId: supplier });
+    expect(balanceOf(supplier)).toBe(tl(1_000));
+    move("bounced");
+    expect([balanceOf(supplier), balanceOf(ali)]).toEqual([0, 0]);
+    expect(back(w, id)?.cheque).toMatchObject({
+      status: "endorsed",
+      location: "party",
+      locationPartyAccountId: supplier,
+      locationPartyName: "Tedarikçi AŞ",
+    });
+    expect([balanceOf(supplier), balanceOf(ali)]).toEqual([
+      tl(1_000),
+      tl(-1_000),
+    ]);
+    expect(service.chequeRisk(ali).endorsed).toBe(tl(1_000));
+    const home = back(w, id);
+    expect(home?.endorsements).toEqual([]);
+    expect(home?.cheque.locationPartyName).toBeNull();
+    expect(balanceOf(supplier)).toBe(0);
+
+    expect(back(w, id)).toBeNull();
+    expect(balanceOf(ali)).toBe(0);
+    expect(events.at(-1)).toMatchObject({
+      type: "treasury.cheque_step_taken_back",
+      cheque: null,
+    });
+    expect(errorOf(() => back(w, id)).details["reason"]).toBe(
+      "CHEQUE_NOT_FOUND"
+    );
+    // Its serial is free again.
+    expect(enter("G1").status).toBe("in_portfolio");
+  });
+
+  test("a cheque given: paid from the till, dishonoured, and the supplier's own currency", () => {
+    const w = world();
+    const { service, account, till, balanceOf } = w;
+    const abroad = account("Yurt dışı", "supplier", "USD");
+    const [given] = service.enterCheques({
+      direction: "issued",
+      date: DAY,
+      partyAccountId: abroad,
+      items: [
+        {
+          kind: "cheque",
+          serialNo: "V1",
+          dueDate: "2026-11-12",
+          amount: tl(10),
+          currency: "USD",
+          rate: rate(40),
+          rateDate: DAY,
+        },
+      ],
+    }).cheques;
+    const { id } = given!;
+    service.transitionCheques({ chequeIds: [id], to: "bounced", date: DAY });
+    expect(balanceOf(abroad)).toBe(0);
+    expect(back(w, id, { date: "2026-11-13" })?.cheque).toMatchObject({
+      status: "issued",
+      location: "party",
+      locationPartyAccountId: abroad,
+      locationPartyName: "Yurt dışı",
+    });
+    expect(balanceOf(abroad)).toBe(tl(10));
+
+    const [note] = service.enterCheques({
+      direction: "issued",
+      date: DAY,
+      partyName: "Peşin alıcı",
+      items: [
+        {
+          kind: "promissory_note",
+          serialNo: "V2",
+          dueDate: "2026-12-12",
+          amount: tl(100),
+        },
+      ],
+    }).cheques;
+    service.transitionCheques({
+      chequeIds: [note!.id],
+      to: "paid",
+      date: DAY,
+      accountId: till.id,
+    });
+    expect(service.getAccount(till.id).balance).toBe(tl(900));
+    expect(back(w, note!.id)?.cheque.status).toBe("issued");
+    expect(service.getAccount(till.id).balance).toBe(tl(1_000));
+    expect(back(w, note!.id)).toBeNull();
+  });
+
+  test("a till whose day is closed is corrected by today's line, not in the closed count", () => {
+    const w = world();
+    const { service, till, enter, setNow } = w;
+    service.openSession({ accountId: till.id, date: DAY });
+    const { id } = enter("K1");
+    service.transitionCheques({
+      chequeIds: [id],
+      to: "collected",
+      date: DAY,
+      accountId: till.id,
+    });
+    const session = service.currentSession(till.id)!;
+    service.closeSession({
+      sessionId: session.id,
+      date: DAY,
+      counted: service.sessionSummary(session.id).expected,
+    });
+    setNow(Date.parse("2026-11-13T07:00:00.000Z"));
+    expect(back(w, id)?.cheque.status).toBe("in_portfolio");
+    expect(service.getAccount(till.id).balance).toBe(tl(1_000));
+    expect(service.movements({ kinds: ["adjustment"] }).rows[0]).toMatchObject({
+      amount: tl(-1_000),
+      date: "2026-11-13",
+      undo: null,
+    });
+    expect(service.currentSession(till.id)).not.toBeNull();
+  });
+
+  test("an endorser written by hand stays; a day before the step is refused", () => {
+    const w = world();
+    const { service, enter, ali } = w;
+    const { id, version } = enter("H1");
+    service.addEndorsement(id, version, { name: "Önceki" });
+    service.transitionCheques({
+      chequeIds: [id],
+      to: "endorsed",
+      date: DAY,
+      partyName: "Sonraki",
+    });
+    expect(
+      fieldErrorsOf(errorOf(() => back(w, id, { date: "2026-11-11" })).fields)
+    ).toEqual({ date: v.invalidDate });
+    expect(back(w, id)?.endorsements.map(({ name }) => name)).toEqual([
+      "Önceki",
+    ]);
+    expect(service.chequeRisk(ali).portfolio).toBe(tl(1_000));
+    expect(
+      fieldErrorsOf(
+        errorOf(() =>
+          service.transitionCheques({
+            chequeIds: [id],
+            to: "bounced",
+            date: DAY,
+            bankLiability: -1 as never,
+          })
+        ).fields
+      )
+    ).toEqual({ bankLiability: v.amountPositive });
+  });
+});

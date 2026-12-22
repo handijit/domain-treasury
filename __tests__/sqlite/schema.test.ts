@@ -46,8 +46,8 @@ describe("the schema", () => {
       from: 0,
       to: TREASURY_SCHEMA_VERSION,
     });
-    expect(migrateTreasurySchema(db)).toEqual({ from: 2, to: 2 });
-    expect(treasurySchemaVersion(db)).toBe(2);
+    expect(migrateTreasurySchema(db)).toEqual({ from: 3, to: 3 });
+    expect(treasurySchemaVersion(db)).toBe(3);
     expect(treasuryTables(db)).toEqual(
       Object.values(TREASURY_TABLES)
         .map((table) => table.name)
@@ -86,7 +86,7 @@ describe("the schema", () => {
       },
     });
     expect(calls).toBe(1);
-    expect(treasurySchemaVersion(db)).toBe(2);
+    expect(treasurySchemaVersion(db)).toBe(3);
   });
 
   test("a file of the first release keeps its movements and reads settled lines by the index", () => {
@@ -101,7 +101,7 @@ describe("the schema", () => {
       VALUES (?, 1, '2026-12-01', '2026-12-01', ?, '2026-12-01', 'receipt', 500, 'TRY', 1000000,
         500, ?)`
     ).run(newId(), newId(), line);
-    expect(migrateTreasurySchema(db)).toEqual({ from: 1, to: 2 });
+    expect(migrateTreasurySchema(db)).toEqual({ from: 1, to: 3 });
     // As the README of `@handijitcom/matching` writes the host's query.
     const settled = `SELECT statement_line_id AS line_id, amount FROM treasury_movement
       WHERE statement_line_id IS NOT NULL AND deleted_at IS NULL

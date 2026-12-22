@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-22
+
+### Added
+
+- `takeBackChequeStep(id, { date?, reason? })`: the last step of a cheque or note is taken back with
+  the money, the account's line and the bank's fee it wrote; `null` when it was the entry itself (the
+  cheque is gone and its number is free). Event `treasury.cheque_step_taken_back`.
+- `bankNote` and `bankLiability` of a dishonoured cheque, on the transition and its event.
+- `ChequeEvent.feeMovementId` and `reverses`.
+
+Schema step 3 adds these columns; nothing in earlier data changes.
+
 ## [3.6.3] - 2026-12-22
 
 ### Changed

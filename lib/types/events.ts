@@ -1,5 +1,12 @@
 import type { ExpectedReceipt, Deposit, DepositEvent } from "./finance";
-import type { Movement, Cheque, Batch, CashSession } from "./model";
+import type { ChequeId } from "./ids";
+import type {
+  Movement,
+  Cheque,
+  ChequeEvent,
+  Batch,
+  CashSession,
+} from "./model";
 
 /**
  * What the service tells the host after a write, inside the same transaction: a sector
@@ -44,6 +51,13 @@ type TreasuryEvent =
       cheque: Cheque;
       from: Cheque["status"] | null;
       batch: Batch;
+    }
+  | {
+      /** A cheque's last step was taken back; `cheque` is null when that was its entry. */
+      type: "treasury.cheque_step_taken_back";
+      chequeId: ChequeId;
+      cheque: Cheque | null;
+      takenBack: ChequeEvent;
     }
   | {
       type: "treasury.session_opened";

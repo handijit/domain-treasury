@@ -318,6 +318,10 @@ type ChequeTransitionInput = {
   /** The rate of a cheque in another currency on the day of the step, and its day. */
   rate?: Rate6 | null;
   rateDate?: string | null;
+  /** On a dishonour (`bounced`): what the bank wrote on the leaf; ignored on another step. */
+  bankNote?: string | null;
+  /** On a dishonour: what the bank answers for of each cheque; ignored on another step. */
+  bankLiability?: Kurus | null;
   note?: string | null;
 };
 /** What a transition wrote. */
@@ -823,6 +827,15 @@ type TreasuryApi = {
     version: number,
     input: EndorsementInput
   ) => ChequeDetail;
+  /**
+   * Takes back the last standing step of a cheque: its money, its charge and its party postings
+   * by their counter-lines, and the cheque to where it was. Null when that step was its entry:
+   * the cheque is then removed and its serial is free again.
+   */
+  takeBackChequeStep: (
+    id: ChequeId,
+    input?: ReverseInput
+  ) => ChequeDetail | null;
   chequeRisk: (partyAccountId: PartyAccountId) => ChequeRisk;
   openSession: (input: OpenSessionInput) => CashSession;
   currentSession: (accountId: TreasuryAccountId) => CashSession | null;
