@@ -240,4 +240,25 @@ describe("the accounts as a record", () => {
     });
     expect(() => record.undoInsert(used)).toThrow(/sıfır değil/);
   });
+
+  test("a card starts with what is owed on it, a foreign account at its rate", () => {
+    const { save, service } = open();
+    const card = save({
+      kind: "credit_card",
+      name: "Şirket kartı",
+      opening_balance: tl(40),
+    });
+    expect(service.getAccount(card.id as never).balance).toBe(-tl(40));
+    const dollars = save({
+      kind: "bank",
+      name: "Dolar",
+      currency: "USD",
+      opening_balance: tl(10),
+      opening_rate: 42_500_000,
+    });
+    expect(
+      service.statement({ accountId: dollars.id as never }).rows
+    ).toMatchObject([{ amount: tl(10), amountBase: tl(425) }]);
+    expect(() => save({ opening_rate: 1 }, dollars)).toThrow();
+  });
 });

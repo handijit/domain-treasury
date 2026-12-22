@@ -33,12 +33,23 @@ const ACCOUNT_FIELDS = Object.freeze({
       { value: "HAS-G", label: "Has altın (gram)" },
     ],
   },
-  /** Written as the account's first line; only a new account takes it. */
+  /**
+   * Written as the account's first line; only a new account takes it. Of a credit card, a loan or
+   * a lease it is what is owed.
+   */
   opening_balance: {
     kind: "number",
     label: "Açılış bakiyesi",
     scale: "kurus",
     min: 0,
+  },
+  /** Of an opening balance in another currency than the lira. */
+  opening_rate: {
+    kind: "number",
+    label: "Açılış kuru",
+    scale: "rate6",
+    min: 1,
+    help: "Yalnız döviz hesabında: açılış bakiyesinin Türk lirası karşılığı bu kurla yazılır.",
   },
   bank_name: { kind: "text", label: "Banka", search: true },
   branch: { kind: "text", label: "Şube" },

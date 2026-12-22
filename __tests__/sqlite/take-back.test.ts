@@ -358,6 +358,22 @@ describe("the movements of every account", () => {
       total: 3,
       rows: [{ kind: "income" }],
     });
+    // One of them, those of a category, and only what stands.
+    const rent = service.createCategory({ kind: "expense", name: "Kira" });
+    const paid = service.recordMovement({
+      accountId: till.id,
+      kind: "expense",
+      amount: tl(5),
+      date: "2026-11-12",
+      categoryId: rent.id,
+    });
+    expect(service.movements({ ids: [paid.id] }).rows).toMatchObject([
+      { id: paid.id, undo: "reversal" },
+    ]);
+    expect(ids({ categoryIds: [rent.id] })).toEqual(["expense"]);
+    service.reverseMovement(paid.id, { reason: "Yanlış" });
+    expect(ids({ kinds: ["expense"] })).toHaveLength(2);
+    expect(ids({ kinds: ["expense"], onlyStanding: true })).toEqual([]);
   });
 });
 

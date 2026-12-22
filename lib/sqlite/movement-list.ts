@@ -39,6 +39,10 @@ const createMovementList = (
     const oneOf = (sql: string, values: readonly string[]): void => {
       add(`${sql} IN (SELECT value FROM json_each(?))`, JSON.stringify(values));
     };
+    if (query.ids != null) oneOf("m.id", query.ids);
+    if (query.categoryIds != null) oneOf("m.category_id", query.categoryIds);
+    if (query.onlyStanding === true)
+      where.push("m.reversed_by IS NULL AND m.reversal_of IS NULL");
     if (query.from != null) add("m.date >= ?", query.from);
     if (query.to != null) add("m.date <= ?", query.to);
     if (query.accountId != null) add("m.account_id = ?", query.accountId);

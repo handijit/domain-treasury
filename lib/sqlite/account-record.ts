@@ -11,6 +11,7 @@ import type {
 } from "@handijitcom/domain-treasury";
 import {
   ACCOUNT_KINDS,
+  CREDIT_ACCOUNT_KINDS,
   TREASURY_TEXTS,
   treasuryError,
 } from "@handijitcom/domain-treasury";
@@ -155,20 +156,28 @@ const accountRecord = (
     treasury.setAccountActive(id as TreasuryAccountId, version, isActive).id;
 
   const create = (values: Readonly<Record<string, unknown>>): string => {
-    const opening = values["opening_balance"] ?? null;
+    const kind = (values["kind"] ?? kinds[0]) as AccountKind;
+    const opening = (values["opening_balance"] ?? null) as number | null;
+    const rate = values["opening_rate"] ?? null;
     const account = treasury.createAccount({
       name: "",
       ...patchOf(values),
-      kind: (values["kind"] ?? kinds[0]) as AccountKind,
+      kind,
       ...(values["currency"] == null
         ? {}
         : { currency: values["currency"] as string }),
       ...(opening === null
         ? {}
         : {
-            openingBalance: opening as NonNullable<
-              AccountInput["openingBalance"]
-            >,
+            // A card, a loan and a lease start with what is owed on them.
+            openingBalance: (CREDIT_ACCOUNT_KINDS.includes(kind)
+              ? -opening
+              : opening) as NonNullable<AccountInput["openingBalance"]>,
+            ...(rate === null
+              ? {}
+              : {
+                  openingRate: rate as NonNullable<AccountInput["openingRate"]>,
+                }),
           }),
     });
     return values["is_active"] === false
@@ -185,8 +194,8 @@ const accountRecord = (
     for (const field of ["kind", "currency"])
       if (values[field] != null && values[field] !== previous[field])
         fields[field] = texts.validation.fixedAfterCreate;
-    if (values["opening_balance"])
-      fields["opening_balance"] = texts.validation.fixedAfterCreate;
+    for (const field of ["opening_balance", "opening_rate"])
+      if (values[field]) fields[field] = texts.validation.fixedAfterCreate;
     if (Object.keys(fields).length > 0)
       throw treasuryError(texts, "INVALID_INPUT", {}, fields);
     const id = previous.id as TreasuryAccountId;

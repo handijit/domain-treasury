@@ -169,11 +169,17 @@ type TakeBackInput = ReverseInput & {
 };
 /** Which movements to list, of every account. */
 type MovementListQuery = {
+  /** Only these movements (one, to know how it may be taken back). */
+  ids?: readonly MovementId[] | null;
   from?: string | null;
   to?: string | null;
   accountId?: TreasuryAccountId | null;
   accountKinds?: readonly AccountKind[] | null;
   kinds?: readonly string[] | null;
+  /** Only the movements of these categories; a sub-category is named itself. */
+  categoryIds?: readonly CategoryId[] | null;
+  /** Leaves out a movement its counter-line took back, and the counter-line. Default false. */
+  onlyStanding?: boolean;
   partyAccountId?: PartyAccountId | null;
   /** The record the movement belongs to; both or neither. */
   sourceType?: string | null;

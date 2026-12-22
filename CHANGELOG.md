@@ -6,6 +6,19 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-22
+
+### Added
+
+- `movements` lists by `ids` and `categoryIds`, and with `onlyStanding` leaves out what a counter-line took
+  back, so a movement's page knows how it may be taken back and a list shows only what counts.
+- `accountRecord` takes `opening_rate` (`ACCOUNT_FIELDS.opening_rate`): a foreign account's opening balance
+  could not be saved from an engine's form.
+
+### Fixed
+
+- `accountRecord` writes the opening balance of a credit card, a loan and a lease as what is owed.
+
 ## [3.1.3] - 2026-12-22
 
 ### Fixed
