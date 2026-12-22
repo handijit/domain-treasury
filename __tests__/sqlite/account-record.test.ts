@@ -178,6 +178,14 @@ describe("the accounts as a record", () => {
     expect(issuesOf(() => save({}))).toHaveProperty("name");
   });
 
+  test("an opening balance is dated by the program's day", () => {
+    const { service, save } = open({ today: () => "2026-10-01" });
+    const { id } = save({ name: "Kasa", opening_balance: tl(5) });
+    expect(service.statement({ accountId: id as never }).rows).toMatchObject([
+      { date: "2026-10-01", amount: tl(5) },
+    ]);
+  });
+
   test("lists its kinds in Turkish order, by the column asked, filtered and paged", () => {
     const { service, record, list } = open({ kinds: ["cash", "bank"] });
     service.createAccount({ kind: "cash", name: "Şube", code: "B" });

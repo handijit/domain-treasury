@@ -6,6 +6,17 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-22
+
+### Added
+
+- `accountRecord` takes `today`: an opening balance is dated by the program's day, so a sample's till opens before its
+  first movement.
+
+### Fixed
+
+- `CashCloseWizard`: the counted total stands apart from the counts above it.
+
 ## [3.5.1] - 2026-12-22
 
 ### Fixed

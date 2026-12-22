@@ -60,6 +60,8 @@ type AccountRecordOptions = {
   readonly kinds?: readonly AccountKind[];
   /** The program's words over `TREASURY_TEXTS`, as `createTreasuryService` takes them. */
   readonly texts?: TreasuryTextOverrides;
+  /** The program's day, which dates an opening balance; default the file's clock. */
+  readonly today?: () => string;
 };
 
 /** The record's fields a save may change, and the account's own names for them. */
@@ -144,7 +146,7 @@ const accountRecord = (
     | "statement"
     | "reverseMovement"
   >,
-  { kinds = ACCOUNT_KINDS, texts: overrides }: AccountRecordOptions = {}
+  { kinds = ACCOUNT_KINDS, texts: overrides, today }: AccountRecordOptions = {}
 ): AccountRecord => {
   const texts = mergeTexts(TREASURY_TEXTS, overrides);
   const accounts = (search?: string): Account[] =>
@@ -173,6 +175,7 @@ const accountRecord = (
             openingBalance: (CREDIT_ACCOUNT_KINDS.includes(kind)
               ? -opening
               : opening) as NonNullable<AccountInput["openingBalance"]>,
+            ...(today === undefined ? {} : { openingDate: today() }),
             ...(rate === null
               ? {}
               : {

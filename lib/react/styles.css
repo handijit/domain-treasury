@@ -109,6 +109,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: var(--hd-space-2);
+  margin-bottom: var(--hd-space-3);
 }
 
 .hd-treasury-detail h3 {
