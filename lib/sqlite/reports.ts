@@ -122,10 +122,11 @@ const createReports = (
       ...params
     ) as { total: number; total_in: number | null; total_out: number | null };
     const limit = Math.min(Math.max(query.limit ?? 200, 1), 1000);
+    const way = query.newestFirst === true ? "DESC" : "ASC";
     const rows = context
       .all<MovementRow & { running: Kurus }>(
         `${ranged} SELECT ${MOVEMENT_COLUMNS}, running FROM ranged ${filter}
-         ORDER BY date, created_at, id LIMIT ? OFFSET ?`,
+         ORDER BY date ${way}, created_at ${way}, id ${way} LIMIT ? OFFSET ?`,
         ...rangeParams,
         ...params,
         limit,

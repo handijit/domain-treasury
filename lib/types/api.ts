@@ -237,6 +237,8 @@ type StatementQuery = {
   to?: string | null;
   kind?: string | null;
   search?: string | null;
+  /** The newest line first, each still with the balance after it; default oldest first. */
+  newestFirst?: boolean;
   offset?: number;
   /** Default 200, at most 1000. */
   limit?: number;

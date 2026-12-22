@@ -1,6 +1,6 @@
 {
   "name": "@handijitcom/domain-treasury",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Cash, bank, POS, card and loan accounts for Han Dijit desktop programs on @handijitcom/data: collections and payments posted to domain-party, down payments, deposits, transfers, POS payouts, a cheque and note portfolio, cash days with counts, handover and a day-end wizard, receipts taken back after the close, receipts for doc-template; SQLite service, React screens.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",

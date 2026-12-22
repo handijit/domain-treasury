@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-22
+
+### Added
+
+- `statement` takes `newestFirst`: an account's page opens with its last lines, each with the balance after it.
+
 ## [3.4.0] - 2026-12-22
 
 ### Fixed

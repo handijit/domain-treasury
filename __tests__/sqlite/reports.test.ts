@@ -44,6 +44,10 @@ describe("statements and balances", () => {
       amount: tl(5),
       date: "2026-12-01",
     });
+    const lines = service.statement({ accountId: till.id }).rows;
+    expect(
+      service.statement({ accountId: till.id, newestFirst: true }).rows
+    ).toEqual([...lines].reverse());
     const november = service.statement({
       accountId: till.id,
       from: "2026-11-01",
