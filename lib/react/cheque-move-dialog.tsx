@@ -149,10 +149,11 @@ const ChequeMoveDialog = ({
       size="md"
       footer={
         <>
-          <Button variant={UIVariant.SECONDARY} onClick={onClose}>
+          <Button type="button" variant={UIVariant.SECONDARY} onClick={onClose}>
             {t.cancel}
           </Button>
           <Button
+            type="button"
             variant={UIVariant.PRIMARY}
             isLoading={submit.isSaving}
             disabled={to === null}

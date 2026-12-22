@@ -130,6 +130,7 @@ const StatementScreen = ({
         <span className="hd-treasury-actions">
           {row.number !== null && onPrintReceipt !== undefined && (
             <Button
+              type="button"
               size={UISize.XSMALL}
               variant={UIVariant.GHOST}
               onClick={() => {
@@ -141,6 +142,7 @@ const StatementScreen = ({
           )}
           {row.reversedBy === null && row.reversalOf === null && (
             <WriteButton
+              type="button"
               size={UISize.XSMALL}
               variant={UIVariant.GHOST}
               onClick={() => {
@@ -270,10 +272,11 @@ const ReverseDialog = ({
       description={`${formatDay(row.date)} · ${texts.movementKinds[row.kind] ?? row.kind} · ${formatMoney(row.amount, row.currency)}`}
       footer={
         <>
-          <Button variant={UIVariant.SECONDARY} onClick={onClose}>
+          <Button type="button" variant={UIVariant.SECONDARY} onClick={onClose}>
             {t.cancel}
           </Button>
           <Button
+            type="button"
             variant={UIVariant.DANGER}
             isLoading={submit.isSaving}
             onClick={() => {

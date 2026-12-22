@@ -150,6 +150,7 @@ const ChequesScreen = ({ onBatchSaved }: ChequesScreenProps): ReactElement => {
       actions={
         <>
           <WriteButton
+            type="button"
             variant={UIVariant.SECONDARY}
             disabled={selected.length === 0}
             onClick={() => {
@@ -159,6 +160,7 @@ const ChequesScreen = ({ onBatchSaved }: ChequesScreenProps): ReactElement => {
             {t.move}
           </WriteButton>
           <WriteButton
+            type="button"
             variant={UIVariant.SECONDARY}
             onClick={() => {
               setDialog("give");
@@ -167,6 +169,7 @@ const ChequesScreen = ({ onBatchSaved }: ChequesScreenProps): ReactElement => {
             {t.give}
           </WriteButton>
           <WriteButton
+            type="button"
             variant={UIVariant.PRIMARY}
             onClick={() => {
               setDialog("receive");

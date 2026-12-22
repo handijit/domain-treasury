@@ -216,6 +216,7 @@ const Blockers = ({
             <span>{text}</span>
             {action !== undefined && (
               <Button
+                type="button"
                 size={UISize.XSMALL}
                 variant={UIVariant.SECONDARY}
                 onClick={action.onClick}

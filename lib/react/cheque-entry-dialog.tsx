@@ -186,10 +186,11 @@ const ChequeEntryDialog = ({
               )
               .join(" + ")}
           </span>
-          <Button variant={UIVariant.SECONDARY} onClick={onClose}>
+          <Button type="button" variant={UIVariant.SECONDARY} onClick={onClose}>
             {t.cancel}
           </Button>
           <Button
+            type="button"
             variant={UIVariant.PRIMARY}
             isLoading={submit.isSaving}
             onClick={() => {
@@ -322,6 +323,7 @@ const ChequeEntryDialog = ({
               />
               {rows.length > 1 && (
                 <Button
+                  type="button"
                   size={UISize.SMALL}
                   variant={UIVariant.GHOST}
                   onClick={() => {
@@ -338,6 +340,7 @@ const ChequeEntryDialog = ({
         ))}
         <div>
           <Button
+            type="button"
             size={UISize.SMALL}
             variant={UIVariant.OUTLINE}
             onClick={() => {

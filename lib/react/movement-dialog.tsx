@@ -143,11 +143,12 @@ const MovementDialog = ({
       size="md"
       footer={
         <>
-          <Button variant={UIVariant.SECONDARY} onClick={onClose}>
+          <Button type="button" variant={UIVariant.SECONDARY} onClick={onClose}>
             {t.cancel}
           </Button>
           {numbered && (
             <Button
+              type="button"
               variant={UIVariant.SECONDARY}
               isLoading={submit.isSaving}
               onClick={() => {
@@ -158,6 +159,7 @@ const MovementDialog = ({
             </Button>
           )}
           <Button
+            type="button"
             variant={UIVariant.PRIMARY}
             isLoading={submit.isSaving}
             onClick={() => {

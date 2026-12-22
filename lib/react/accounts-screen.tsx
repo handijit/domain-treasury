@@ -115,6 +115,7 @@ const AccountsScreen = ({
         <>
           {hasPos && (
             <WriteButton
+              type="button"
               variant={UIVariant.SECONDARY}
               onClick={() => {
                 setDialog({ kind: "pos" });
@@ -124,6 +125,7 @@ const AccountsScreen = ({
             </WriteButton>
           )}
           <WriteButton
+            type="button"
             variant={UIVariant.SECONDARY}
             onClick={() => {
               setDialog({ kind: "transfer" });
@@ -132,6 +134,7 @@ const AccountsScreen = ({
             {t.transfer}
           </WriteButton>
           <WriteButton
+            type="button"
             variant={UIVariant.SECONDARY}
             onClick={() => {
               setDialog({ kind: "movement", movement: "payment" });
@@ -140,6 +143,7 @@ const AccountsScreen = ({
             {t.payment}
           </WriteButton>
           <WriteButton
+            type="button"
             variant={UIVariant.SECONDARY}
             onClick={() => {
               setDialog({ kind: "movement", movement: "collection" });
@@ -148,6 +152,7 @@ const AccountsScreen = ({
             {t.receipt}
           </WriteButton>
           <WriteButton
+            type="button"
             variant={UIVariant.PRIMARY}
             onClick={() => {
               setDialog({ kind: "account" });
