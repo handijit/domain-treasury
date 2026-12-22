@@ -1,13 +1,8 @@
 import type { FieldErrors } from "@handijitcom/domain-treasury";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { Kurus } from "@handijitcom/decimal";
 import { minorUnitOf } from "@handijitcom/tr-codes";
-import {
-  Field,
-  FormDialog,
-  FormGrid,
-  FormGridItem,
-  MoneyInput,
-} from "@handijitcom/ui";
+import { Field, FormGrid, FormGridItem, MoneyInput } from "@handijitcom/ui";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -89,7 +84,7 @@ const ExpenseDialog = ({
     if (isSaved === true) onSaved();
   };
   return (
-    <FormDialog
+    <WriteFormDialog
       isOpen
       title={t.title}
       submitLabel={t.save}
@@ -175,7 +170,7 @@ const ExpenseDialog = ({
           />
         </FormGridItem>
       </FormGrid>
-    </FormDialog>
+    </WriteFormDialog>
   );
 };
 

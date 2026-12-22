@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-22
+
+### Fixed
+
+- While the program is read-only, the save of `ExpenseDialog` and of `ReverseMovementDialog` is greyed
+  and says why. Peer: `@handijitcom/app-kit` `^7.3.0`, whose `WriteFormDialog` they are.
+
 ## [3.1.0] - 2026-12-22
 
 ### Added

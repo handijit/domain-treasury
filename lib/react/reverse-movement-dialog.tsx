@@ -1,6 +1,7 @@
 import { formatDay, formatMoney } from "@handijitcom/app-kit";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { MovementListRow } from "@handijitcom/domain-treasury";
-import { FormDialog, FormGrid, FormGridItem } from "@handijitcom/ui";
+import { FormGrid, FormGridItem } from "@handijitcom/ui";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -79,7 +80,7 @@ const ReverseMovementDialog = ({
     formatMoney(movement.amount, movement.currency),
   ].join(" · ");
   return (
-    <FormDialog
+    <WriteFormDialog
       isOpen
       title={t.title}
       description={
@@ -122,7 +123,7 @@ const ReverseMovementDialog = ({
           />
         </FormGridItem>
       </FormGrid>
-    </FormDialog>
+    </WriteFormDialog>
   );
 };
 

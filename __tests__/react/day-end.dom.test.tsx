@@ -1,4 +1,4 @@
-import { AppKitProvider } from "@handijitcom/app-kit/react";
+import { AppKitProvider, ReadOnlyProvider } from "@handijitcom/app-kit/react";
 import { toast } from "@handijitcom/ui";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
@@ -402,6 +402,28 @@ describe("taking a movement back", () => {
       expect(onDone).toHaveBeenCalled();
     });
     expect(world.service.getMovement(receipt.id).reversedBy).not.toBeNull();
+  });
+
+  test("greys its save with the reason while the program is read-only", () => {
+    const world = screenWorld();
+    const receipt = pay(world);
+    show(
+      <ReadOnlyProvider
+        notice={{ message: "Lisans iptal.", tooltip: "Lisans gerekli" }}
+      >
+        <ReverseMovementDialog
+          movement={movementOf(world, receipt.id)}
+          port={portFor(world)}
+          onClose={vi.fn()}
+          onDone={vi.fn()}
+        />
+      </ReadOnlyProvider>
+    );
+    expect(
+      screen
+        .getByRole("button", { name: t.takeBack.submitReversal })
+        .getAttribute("aria-disabled")
+    ).toBe("true");
   });
 
   test("a closed day: a refund, from the account picked; a refusal stays on the form", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@handijitcom/domain-treasury",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Cash, bank, POS, card and loan accounts for Han Dijit desktop programs on @handijitcom/data: collections and payments posted to domain-party, down payments, deposits, transfers, POS payouts, a cheque and note portfolio, cash days with counts, handover and a day-end wizard, receipts taken back after the close, receipts for doc-template; SQLite service, React screens.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",
@@ -134,7 +134,7 @@
     "handijit"
   ],
   "peerDependencies": {
-    "@handijitcom/app-kit": "^7.1.0",
+    "@handijitcom/app-kit": "^7.3.0",
     "@handijitcom/data": "^2.1.0",
     "@handijitcom/date": "^1.0.0",
     "@handijitcom/decimal": "^1.0.0",
@@ -170,7 +170,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@handijitcom/app-kit": "^7.2.0",
+    "@handijitcom/app-kit": "^7.3.0",
     "@handijitcom/config": "^1.1.0",
     "@handijitcom/data": "^2.6.1",
     "@handijitcom/date": "^1.0.0",
