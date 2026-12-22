@@ -803,6 +803,12 @@ type TreasuryApi = {
   transfer: (input: TransferInput) => Movement[];
   reverseMovement: (id: MovementId, input?: ReverseInput) => Movement[];
   /**
+   * Says which line of the bank's statement a standing movement is (`null`: of none), whoever
+   * wrote it: one entered by hand before the statement came, a collection through the party's
+   * ledger, a transfer's leg. One bound to another line is refused.
+   */
+  setStatementLine: (id: MovementId, lineId: string | null) => Movement;
+  /**
    * Takes a movement back whatever happened since: its counter-lines while its day is open, else
    * a numbered refund (a receipt, a down payment) or an adjustment (income, expense) today. A
    * till that works with cash days is opened first when it is closed. Answers the lines written.

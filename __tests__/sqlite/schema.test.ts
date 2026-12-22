@@ -72,6 +72,7 @@ describe("the schema", () => {
     expect(TREASURY_TABLES.movement.linkColumns).toEqual([
       "reversed_by",
       "settlement_id",
+      "statement_line_id",
     ]);
   });
 

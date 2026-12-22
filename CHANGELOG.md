@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-22
+
+### Added
+
+- `setStatementLine(movementId, lineId | null)`: a standing movement is matched with a line of the
+  bank's statement, or parted from it, after it was written. Refusal `STATEMENT_LINE_SET`
+  (`WRONG_STATUS`) when it is another line's.
+
 ## [3.7.0] - 2026-12-22
 
 ### Added

@@ -133,6 +133,7 @@ const TREASURY_TEXTS = {
     NOT_REVERSIBLE:
       "Bu hareket buradan geri alınamaz. Çek ve senet hareketlerini Çek ve Senet ekranından, POS hakedişlerini hakediş kaydından yönetin.",
     ALREADY_REVERSED: "Bu hareket zaten geri alınmış.",
+    STATEMENT_LINE_SET: "Bu hareket ekstrenin başka bir satırıyla eşleşmiş.",
     UNKNOWN_KIND: "“{kind}” tanımlı bir hareket türü değil.",
     KIND_NOT_MANUAL:
       "“{kind}” hareketi elle girilmez; ilgili işlemle (virman, çek, gün sonu) oluşur.",

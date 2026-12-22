@@ -368,6 +368,7 @@ const movement = defineTable({
     statement_line_id: {
       type: "id",
       nullable: true,
+      link: true,
       specName: "ekstre_satir_id",
     },
     printed_series: { type: "text", nullable: true, specName: "matbu_seri" },
@@ -375,7 +376,7 @@ const movement = defineTable({
   },
   search: ["number", "description", "party_name", "document_ref"],
   description:
-    "Every line of every account, signed, with its lira value; only ever added, a mistake is reversed. Bond columns: reversed_by, settlement_id.",
+    "Every line of every account, signed, with its lira value; only ever added, a mistake is reversed. Bond columns: reversed_by, settlement_id, statement_line_id.",
 });
 
 const chequeEvent = defineTable({

@@ -741,6 +741,37 @@ describe("transfers", () => {
   });
 });
 
+describe("a line of the bank's statement", () => {
+  test("is said of a standing movement, parted from it, and of one line only", () => {
+    const { service, ali } = setup();
+    const bank = service.createAccount({ kind: "bank", name: "Bank" });
+    const receipt = service.recordReceipt({
+      accountId: bank.id,
+      amount: tl(100),
+      date: "2026-11-12",
+      method: "wire_transfer",
+      partyAccountId: ali,
+    });
+    const bound = service.setStatementLine(receipt.id, SOURCE);
+    expect(bound.statementLineId).toBe(SOURCE);
+    expect(service.setStatementLine(receipt.id, SOURCE)).toEqual(bound);
+    expect(
+      errorOf(() => service.setStatementLine(receipt.id, MISSING)).details[
+        "reason"
+      ]
+    ).toBe("STATEMENT_LINE_SET");
+    expect(
+      service.setStatementLine(receipt.id, null).statementLineId
+    ).toBeNull();
+    service.reverseMovement(receipt.id, { date: "2026-11-12" });
+    expect(
+      errorOf(() => service.setStatementLine(receipt.id, SOURCE)).details[
+        "reason"
+      ]
+    ).toBe("ALREADY_REVERSED");
+  });
+});
+
 describe("reversals", () => {
   test("a receipt is undone by a counter-movement and a counter-posting in the cari ledger", () => {
     const { service, party, ali, balanceOf, events } = setup();

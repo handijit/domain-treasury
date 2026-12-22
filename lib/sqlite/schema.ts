@@ -24,7 +24,8 @@ const CURRENCY_CHECK = "CHECK (length(currency) BETWEEN 3 AND 8)";
  * - `treasury_batch` is a document, final when written (`finalized_at`); its number comes from
  *   `@handijitcom/data`'s series, the node's prefix first, so two branches never clash.
  * - The ledgers `treasury_movement` and `treasury_cheque_event` are only ever added to; a movement's
- *   bond columns are `reversed_by` and `settlement_id` (a POS receipt paid out).
+ *   bond columns are `reversed_by`, `settlement_id` (a POS receipt paid out) and
+ *   `statement_line_id` (the bank's own line of it).
  * - `treasury_balance` is derived: rebuilt from the movements on every computer
  *   (`rebuildBalances`) and never synced, so a movement never touches the account's row.
  * - A party reference is `@handijitcom/domain-party`'s account (`party_account`) or ledger

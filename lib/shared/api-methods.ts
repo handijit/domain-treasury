@@ -56,6 +56,7 @@ const TREASURY_API_METHODS: readonly TreasuryMethod[] = [
   "enterCheques",
   "transitionCheques",
   "takeBackChequeStep",
+  "setStatementLine",
   "addEndorsement",
   "openSession",
   "closeSession",

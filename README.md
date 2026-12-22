@@ -146,6 +146,8 @@ party.ledger.balance(ali).balance; // -50000: the customer has 500,00 TL with us
   today, income and expense by an adjustment, each linked to what it takes back. A payment of a
   closed day is not taken back, and what `takeBack` wrote is final. `movements` says of each row
   which of these applies (`undo`).
+- **A bank statement's line** (`setStatementLine`): a movement written before the statement came,
+  or through the party's ledger, is said to be that line; `null` parts them.
 - **Cheques and notes** move by `CHEQUE_TRANSITIONS`; each step is a batch (bordro) with its
   number (`BR-…`), its party postings, its account movement and charge.
   `takeBackChequeStep(id)` takes the last standing step back: its money and charge by counter-lines

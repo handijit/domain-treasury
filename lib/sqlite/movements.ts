@@ -95,6 +95,7 @@ type MovementsPart = {
     | "recordPayment"
     | "transfer"
     | "reverseMovement"
+    | "setStatementLine"
     | "getMovement"
     | "posPending"
     | "settlePos"
@@ -426,6 +427,18 @@ const createMovements = (
       return reverseLegs(legsOf(original), date, reasonOf(input.reason));
     });
 
+  const setStatementLine = (id: MovementId, lineId: string | null): Movement =>
+    tx(() => {
+      const movement = context.movement(id);
+      if (movement.reversedBy !== null || movement.reversalOf !== null)
+        fail("ALREADY_REVERSED");
+      if (movement.statementLineId === lineId) return movement;
+      if (movement.statementLineId !== null && lineId !== null)
+        fail("STATEMENT_LINE_SET");
+      context.stores.movement.link(id, "statement_line_id", lineId);
+      return context.movement(id);
+    });
+
   const pendingRows = (posAccountId: TreasuryAccountId): MovementRow[] =>
     context.all<MovementRow>(
       `SELECT ${MOVEMENT_COLUMNS} FROM treasury_movement
@@ -546,6 +559,7 @@ const createMovements = (
       recordMovement({ ...input, kind: "payment" }),
     transfer,
     reverseMovement,
+    setStatementLine,
     getMovement: (id) => context.movement(id),
     posPending,
     settlePos,
