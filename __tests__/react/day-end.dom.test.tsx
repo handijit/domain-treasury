@@ -15,6 +15,7 @@ import {
   CashCloseWizard,
   ExpenseDialog,
   ReverseMovementDialog,
+  TransferDialog,
   TreasuryTextsProvider,
 } from "../../lib/react";
 import type { CashClosePort, CashCloseTill } from "../../lib/react";
@@ -552,6 +553,37 @@ describe("the expense dialog", () => {
     });
   });
 
+  test("writes income with the VAT rate picked, or with none", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const onSaved = vi.fn();
+    show(
+      <ExpenseDialog
+        kind="income"
+        port={{ save }}
+        accounts={[{ id: "bank", name: "Ziraat" }]}
+        vatRates={[1_000, 2_000] as never}
+        today={DAY}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />
+    );
+    expect(screen.getByRole("heading", { name: t.income.title })).toBeTruthy();
+    type(/^Tutar/, "120");
+    click(t.income.save);
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+    await choose(/^KDV oranı/, /20/);
+    click(t.income.save);
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledTimes(2);
+    });
+    expect(save.mock.calls.map(([input]) => input.vatRate)).toEqual([
+      null,
+      2_000,
+    ]);
+  });
+
   test("without categories none is asked; no account, a zero and the program's refusal are said", async () => {
     const save = vi.fn(() => Promise.reject(new Error("Kasada para yok.")));
     const onSaved = vi.fn();
@@ -596,5 +628,46 @@ describe("the expense dialog", () => {
       documentRef: null,
     });
     expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe("the transfer over a program's own operations", () => {
+  test("lists its accounts, writes through its port and says its refusal", async () => {
+    const transfer = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Kasada para yok."))
+      .mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    show(
+      <TransferDialog
+        isOpen
+        port={{ transfer }}
+        accounts={
+          [
+            { id: "till", name: "Merkez kasa", currency: "TRY" },
+            { id: "bank", name: "Ziraat", currency: "TRY" },
+          ] as never
+        }
+        today={DAY}
+        onClose={onClose}
+      />
+    );
+    await choose(/^Gönderen hesap/, "Merkez kasa (TRY)");
+    await choose(/^Alan hesap/, "Ziraat (TRY)");
+    type(/^Tutar/, "100");
+    click(t.transfer.save);
+    expect(await screen.findByText("Kasada para yok.")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    click(t.transfer.save);
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(transfer).toHaveBeenLastCalledWith({
+      fromAccountId: "till",
+      toAccountId: "bank",
+      amount: tl(100),
+      date: DAY,
+      description: "",
+    });
   });
 });

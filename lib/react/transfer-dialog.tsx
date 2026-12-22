@@ -1,44 +1,70 @@
 import { parseKurus, parseRate } from "@handijitcom/app-kit";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type { Kurus } from "@handijitcom/decimal";
 import type {
   Account,
   FieldErrors,
+  TransferInput,
   TreasuryAccountId,
 } from "@handijitcom/domain-treasury";
-import { Button, Modal, UIVariant } from "@handijitcom/ui";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
 import {
   Choice,
   DateInput,
-  FormError,
   NoteInput,
   TextInput,
+  usePortSubmit,
   useSubmit,
 } from "./fields";
-import { useTreasury } from "./provider";
+import type { Submit } from "./fields";
+import { useTreasury, useTreasuryTexts } from "./provider";
 import { useLoad } from "./use-load";
+
+/** What the dialog asks of a program that writes through operations of its own. */
+type TransferPort = { transfer: (input: TransferInput) => Promise<unknown> };
+
+type TransferAccount = Pick<Account, "id" | "name" | "currency">;
 
 type TransferDialogProps = {
   isOpen: boolean;
   onClose: () => void;
   fromAccountId?: TreasuryAccountId | null;
+} & (
+  | {
+      /** The program's own operations: no `TreasuryProvider` is needed then. */
+      port: TransferPort;
+      /** The accounts money may move between. */
+      accounts: readonly TransferAccount[];
+      /** Today in the company's time zone, the day it opens on. */
+      today: string;
+    }
+  | { port?: undefined; accounts?: undefined; today?: undefined }
+);
+
+type FormProps = Pick<
+  TransferDialogProps,
+  "isOpen" | "onClose" | "fromAccountId"
+> & {
+  port: TransferPort;
+  accounts: readonly TransferAccount[];
+  today: string;
+  submit: Submit;
 };
 
-/** Moves money between two own accounts, in one or two currencies. */
-const TransferDialog = ({
+const TransferForm = ({
   isOpen,
   onClose,
   fromAccountId = null,
-}: TransferDialogProps): ReactElement => {
-  const { client, texts, changed, base, today } = useTreasury();
+  port,
+  accounts,
+  today,
+  submit,
+}: FormProps): ReactElement => {
+  const texts = useTreasuryTexts();
   const t = texts.screens.transfer;
-  const submit = useSubmit();
-  const accounts = useLoad<Account[]>(
-    () => client.listAccounts({}),
-    "accounts"
-  );
   const [values, setValues] = useState({
     from: fromAccountId,
     to: null as TreasuryAccountId | null,
@@ -46,7 +72,7 @@ const TransferDialog = ({
     toAmount: "",
     fromRate: "",
     toRate: "",
-    date: today(),
+    date: today,
     description: "",
   });
   const set =
@@ -54,23 +80,23 @@ const TransferDialog = ({
     (value: (typeof values)[Key]) => {
       setValues((current) => ({ ...current, [key]: value }));
     };
-  const find = (id: TreasuryAccountId | null): Account | null =>
-    accounts.data?.find((account) => account.id === id) ?? null;
+  const find = (id: TreasuryAccountId | null) =>
+    accounts.find((account) => account.id === id) ?? null;
   const from = find(values.from);
   const to = find(values.to);
   const differs = from !== null && to !== null && from.currency !== to.currency;
   const needsRates =
     from !== null &&
     to !== null &&
-    from.currency !== base &&
-    to.currency !== base;
+    from.currency !== BASE_CURRENCY &&
+    to.currency !== BASE_CURRENCY;
   const errorOf = (field: string): string | undefined => submit.fields[field];
 
   const save = async (): Promise<void> => {
     const found: FieldErrors = {};
-    const amount = parseKurus(values.amount, from?.currency ?? base);
+    const amount = parseKurus(values.amount, from?.currency ?? BASE_CURRENCY);
     const toAmount = differs
-      ? parseKurus(values.toAmount, (to as Account).currency)
+      ? parseKurus(values.toAmount, (to as { currency: string }).currency)
       : null;
     const fromRate = needsRates ? parseRate(values.fromRate) : null;
     const toRate = needsRates ? parseRate(values.toRate) : null;
@@ -88,8 +114,8 @@ const TransferDialog = ({
       submit.refuse(found);
       return;
     }
-    const saved = await submit.run(() =>
-      client.transfer({
+    const isSaved = await submit.run(async () => {
+      await port.transfer({
         fromAccountId: values.from as TreasuryAccountId,
         toAccountId: values.to as TreasuryAccountId,
         amount: amount as Kurus,
@@ -98,44 +124,31 @@ const TransferDialog = ({
         ...(toRate === null ? {} : { toRate }),
         date: values.date,
         description: values.description,
-      })
-    );
-    if (saved === undefined) return;
-    changed();
+      });
+      return true;
+    });
+    if (isSaved !== true) return;
     onClose();
   };
 
-  const options = (accounts.data ?? []).map((account) => ({
+  const options = accounts.map((account) => ({
     value: account.id,
     label: `${account.name} (${account.currency})`,
   }));
 
   return (
-    <Modal
+    <WriteFormDialog
       isOpen={isOpen}
-      closeLabel={texts.screens.common.close}
       onClose={onClose}
       title={t.title}
-      size="md"
-      footer={
-        <>
-          <Button variant={UIVariant.SECONDARY} onClick={onClose}>
-            {t.cancel}
-          </Button>
-          <Button
-            variant={UIVariant.PRIMARY}
-            isLoading={submit.isSaving}
-            onClick={() => {
-              void save();
-            }}
-          >
-            {t.save}
-          </Button>
-        </>
-      }
+      submitLabel={t.save}
+      isSubmitting={submit.isSaving}
+      isDirty={values.amount !== "" || values.description !== ""}
+      error={submit.error ?? undefined}
+      onSubmit={save}
+      testId="treasury-transfer"
     >
       <div className="hd-treasury-form">
-        <FormError message={submit.error} />
         <div className="hd-treasury-form__row">
           <Choice
             label={t.from}
@@ -166,7 +179,7 @@ const TransferDialog = ({
             error={errorOf("amount")}
             isRequired
             isNumeric
-            suffix={from?.currency ?? base}
+            suffix={from?.currency ?? BASE_CURRENCY}
             testId="transfer-amount"
           />
           {differs && (
@@ -215,9 +228,48 @@ const TransferDialog = ({
           error={errorOf("description")}
         />
       </div>
-    </Modal>
+    </WriteFormDialog>
   );
 };
 
+/** The dialog over the `TreasuryProvider` around it. */
+const ProviderTransfer = (
+  props: Pick<TransferDialogProps, "isOpen" | "onClose" | "fromAccountId">
+): ReactElement => {
+  const { client, changed, today } = useTreasury();
+  const accounts = useLoad(() => client.listAccounts({}), "accounts");
+  return (
+    <TransferForm
+      {...props}
+      accounts={accounts.data ?? []}
+      port={{
+        transfer: async (input) => {
+          await client.transfer(input);
+          changed();
+        },
+      }}
+      today={today()}
+      submit={useSubmit()}
+    />
+  );
+};
+
+const PortTransfer = (props: Omit<FormProps, "submit">): ReactElement => (
+  <TransferForm {...props} submit={usePortSubmit()} />
+);
+
+/** Moves money between two own accounts, in one or two currencies. */
+const TransferDialog = ({
+  port,
+  accounts,
+  today,
+  ...props
+}: TransferDialogProps): ReactElement =>
+  port === undefined ? (
+    <ProviderTransfer {...props} />
+  ) : (
+    <PortTransfer {...props} port={port} accounts={accounts} today={today} />
+  );
+
 export { TransferDialog };
-export type { TransferDialogProps };
+export type { TransferDialogProps, TransferPort };

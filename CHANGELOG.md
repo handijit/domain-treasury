@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-22
+
+### Added
+
+- `TransferDialog` takes a `port` with `accounts` and `today`: a program that writes through its own operations needs no
+  `TreasuryProvider` for a transfer.
+- `ExpenseDialog` offers the VAT rates it is given (`vatRates`) and writes income too (`kind="income"`).
+
+### Fixed
+
+- `TransferDialog` stayed open for writing in a read-only program; it is greyed and says why.
+
 ## [3.2.0] - 2026-12-22
 
 ### Added

@@ -1,6 +1,7 @@
 import type { FieldErrors } from "@handijitcom/domain-treasury";
+import { formatPct } from "@handijitcom/app-kit";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
-import type { Kurus } from "@handijitcom/decimal";
+import type { Kurus, Pct2 } from "@handijitcom/decimal";
 import { minorUnitOf } from "@handijitcom/tr-codes";
 import { Field, FormGrid, FormGridItem, MoneyInput } from "@handijitcom/ui";
 import { useState } from "react";
@@ -20,6 +21,8 @@ type ExpenseInput = {
   categoryId: string | null;
   description: string | null;
   documentRef: string | null;
+  /** The VAT rate picked, null for none; left out when the program offers no rates. */
+  vatRate?: Pct2 | null;
 };
 
 /** What the dialog asks of the program. */
@@ -27,27 +30,38 @@ type ExpensePort = { save: (expense: ExpenseInput) => Promise<unknown> };
 
 type ExpenseDialogProps = {
   port: ExpensePort;
+  /** Money spent, or money that came in without a sale (rent, interest). Default `expense`. */
+  kind?: "expense" | "income";
   /** Where it may be paid from: accounts, or payment methods the program turns into one. */
   accounts: readonly { id: string; name: string; currency?: string }[];
   /** The kinds of expense; left out, the field is not shown. */
   categories?: readonly { id: string; name: string }[];
+  /** The VAT rates offered (%20 is 2 000); left out, the field is not shown. */
+  vatRates?: readonly Pct2[];
   /** Today in the company's time zone, the day it opens on. */
   today: string;
   onClose: () => void;
   onSaved: () => void;
 };
 
-/** Records money spent from a till or a bank (masraf): the account, how much, for what. */
+const NO_VAT = "none";
+
+/**
+ * Records money spent from a till or a bank (masraf), or money that came in: the account, how
+ * much, for what.
+ */
 const ExpenseDialog = ({
   port,
+  kind = "expense",
   accounts,
   categories,
+  vatRates,
   today,
   onClose,
   onSaved,
 }: ExpenseDialogProps): ReactElement => {
   const texts = useTreasuryTexts();
-  const t = texts.screens.expense;
+  const t = texts.screens[kind];
   const submit = usePortSubmit();
   const [date, setDate] = useState(today);
   const [amount, setAmount] = useState<number | null>(null);
@@ -55,6 +69,7 @@ const ExpenseDialog = ({
     accounts[0]?.id ?? null
   );
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [vatRate, setVatRate] = useState<string>(NO_VAT);
   const [description, setDescription] = useState("");
   const [documentRef, setDocumentRef] = useState("");
   const currency =
@@ -78,6 +93,9 @@ const ExpenseDialog = ({
         categoryId,
         description: description.trim() || null,
         documentRef: documentRef.trim() || null,
+        ...(vatRates === undefined
+          ? {}
+          : { vatRate: vatRate === NO_VAT ? null : (Number(vatRate) as Pct2) }),
       });
       return true;
     });
@@ -97,7 +115,7 @@ const ExpenseDialog = ({
       error={submit.error}
       onClose={onClose}
       onSubmit={save}
-      testId="treasury-expense"
+      testId={`treasury-${kind}`}
     >
       <FormGrid>
         <FormGridItem span={4}>
@@ -150,6 +168,23 @@ const ExpenseDialog = ({
               value={categoryId}
               error={submit.fields.categoryId}
               onChange={setCategoryId}
+            />
+          </FormGridItem>
+        )}
+        {vatRates !== undefined && (
+          <FormGridItem span={6}>
+            <Choice
+              label={t.vatRate}
+              options={[
+                { value: NO_VAT, label: t.noVat },
+                ...vatRates.map((rate) => ({
+                  value: String(rate),
+                  label: formatPct(rate),
+                })),
+              ]}
+              value={vatRate}
+              error={submit.fields.vatRate}
+              onChange={setVatRate}
             />
           </FormGridItem>
         )}

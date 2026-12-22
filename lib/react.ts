@@ -51,4 +51,7 @@ export type {
 export { StatementScreen } from "./react/statement-screen";
 export type { StatementScreenProps } from "./react/statement-screen";
 export { TransferDialog } from "./react/transfer-dialog";
-export type { TransferDialogProps } from "./react/transfer-dialog";
+export type {
+  TransferDialogProps,
+  TransferPort,
+} from "./react/transfer-dialog";

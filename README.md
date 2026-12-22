@@ -228,7 +228,7 @@ const party = createPartyStore(data, {
 `CashFlowScreen`, `ChequesScreen`, `ChequeEntryDialog`, `ChequeMoveDialog`. Import
 `@handijitcom/domain-treasury/styles.css` after ui's and app-kit's.
 
-`CashCloseWizard` (Gün sonu), `ReverseMovementDialog` and `ExpenseDialog` take a narrow `port`
+`CashCloseWizard` (Gün sonu), `ReverseMovementDialog`, `ExpenseDialog` and, when given one, `TransferDialog` take a narrow `port`
 instead of the client, so a program answers them from its own routes:
 
 ```tsx
