@@ -169,7 +169,6 @@ const Choice = <Value extends string>({
       error={error}
       isRequired={isRequired}
       requiredLabel={common.required}
-      isLabelHidden
     >
       {(props) => (
         <Select<Value>

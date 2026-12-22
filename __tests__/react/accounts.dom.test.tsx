@@ -271,6 +271,12 @@ describe("the movement dialog", () => {
       }
     );
     await screen.findByText("Döviz kasa (USD)");
+    // A choice shows its name above it, as the fields beside it do.
+    const names = [...document.querySelectorAll("label")];
+    expect(names.length).toBeGreaterThan(3);
+    expect(names.filter(({ className }) => /hidden/iu.test(className))).toEqual(
+      []
+    );
     type(/^Tutar/, "5");
     click(s.movement.save);
     expect(

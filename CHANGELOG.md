@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-22
+
+### Fixed
+
+- The choices of the dialogs (account, category, VAT, transfer, cheque) show their names above them: they stood without
+  one beside fields that had theirs.
+
 ## [3.5.0] - 2026-12-22
 
 ### Added
