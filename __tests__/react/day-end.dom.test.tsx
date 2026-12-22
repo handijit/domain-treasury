@@ -534,6 +534,11 @@ describe("the expense dialog", () => {
     expect(screen.getByText(TREASURY_TEXTS.validation.required)).toBeTruthy();
     await choose(/^Ödendiği hesap/, "Dolar kasası");
     type(/^Tutar \(USD\)/, "12,50");
+    click(t.expense.save);
+    expect(
+      await screen.findByText(TREASURY_TEXTS.validation.invalidRate)
+    ).toBeTruthy();
+    type(/^Kur \(1 USD/, "41,5");
     await choose(/^Masraf türü/, "Yakıt");
     type(/^Tarih/, "2026-11-11");
     type(/^Belge no/, " F-1 ");
@@ -550,6 +555,7 @@ describe("the expense dialog", () => {
       categoryId: "fuel",
       description: "mazot",
       documentRef: "F-1",
+      rate: rate(41.5),
     });
   });
 

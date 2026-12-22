@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-22
+
+### Fixed
+
+- `ExpenseDialog` asks for the rate of an account in another currency (`rate`): without it the service
+  refused every expense paid from such an account.
+
 ## [3.3.0] - 2026-12-22
 
 ### Added

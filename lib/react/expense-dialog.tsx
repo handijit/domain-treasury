@@ -1,9 +1,16 @@
 import type { FieldErrors } from "@handijitcom/domain-treasury";
-import { formatPct } from "@handijitcom/app-kit";
+import { fillText, formatPct } from "@handijitcom/app-kit";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
-import type { Kurus, Pct2 } from "@handijitcom/decimal";
+import { BASE_CURRENCY } from "@handijitcom/decimal";
+import type { Kurus, Pct2, Rate6 } from "@handijitcom/decimal";
 import { minorUnitOf } from "@handijitcom/tr-codes";
-import { Field, FormGrid, FormGridItem, MoneyInput } from "@handijitcom/ui";
+import {
+  Field,
+  FormGrid,
+  FormGridItem,
+  MoneyInput,
+  RateInput,
+} from "@handijitcom/ui";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -23,6 +30,8 @@ type ExpenseInput = {
   documentRef: string | null;
   /** The VAT rate picked, null for none; left out when the program offers no rates. */
   vatRate?: Pct2 | null;
+  /** The lira rate of a foreign account's currency; left out for a lira account. */
+  rate?: Rate6;
 };
 
 /** What the dialog asks of the program. */
@@ -69,15 +78,20 @@ const ExpenseDialog = ({
     accounts[0]?.id ?? null
   );
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [rate, setRate] = useState<number | null>(null);
   const [vatRate, setVatRate] = useState<string>(NO_VAT);
   const [description, setDescription] = useState("");
   const [documentRef, setDocumentRef] = useState("");
   const currency =
-    accounts.find((account) => account.id === accountId)?.currency ?? "TRY";
+    accounts.find((account) => account.id === accountId)?.currency ??
+    BASE_CURRENCY;
+  const isForeign = currency !== BASE_CURRENCY;
   const save = async (): Promise<void> => {
     const found: FieldErrors = {};
     if (amount === null || amount <= 0)
       found.amount = texts.validation.amountPositive;
+    if (isForeign && (rate === null || rate <= 0))
+      found.rate = texts.validation.invalidRate;
     if (accountId === null) found.accountId = texts.validation.required;
     if (categories !== undefined && categoryId === null)
       found.categoryId = texts.validation.required;
@@ -93,6 +107,7 @@ const ExpenseDialog = ({
         categoryId,
         description: description.trim() || null,
         documentRef: documentRef.trim() || null,
+        ...(isForeign ? { rate: rate as Rate6 } : {}),
         ...(vatRates === undefined
           ? {}
           : { vatRate: vatRate === NO_VAT ? null : (Number(vatRate) as Pct2) }),
@@ -120,7 +135,7 @@ const ExpenseDialog = ({
       <FormGrid>
         <FormGridItem span={4}>
           <Field
-            label={`${t.amount} (${currency === "TRY" ? "TL" : currency})`}
+            label={`${t.amount} (${isForeign ? currency : "TL"})`}
             error={submit.fields.amount}
             isRequired
             requiredLabel={texts.screens.common.required}
@@ -156,6 +171,20 @@ const ExpenseDialog = ({
             onChange={setAccountId}
           />
         </FormGridItem>
+        {isForeign && (
+          <FormGridItem span={6}>
+            <Field
+              label={fillText(t.rate, { currency })}
+              error={submit.fields.rate}
+              isRequired
+              requiredLabel={texts.screens.common.required}
+            >
+              {(props) => (
+                <RateInput {...props} value={rate} onChange={setRate} />
+              )}
+            </Field>
+          </FormGridItem>
+        )}
         {categories !== undefined && (
           <FormGridItem span={6}>
             <Choice
