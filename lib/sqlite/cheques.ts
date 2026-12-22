@@ -931,25 +931,25 @@ const createCheques = (
     });
 
   const chequeRisk = (partyAccountId: PartyAccountId): ChequeRisk => {
-    const total = (statuses: readonly string[]): Kurus =>
+    const total = (statuses: readonly string[], isPosted = false): Kurus =>
       asKurus(
         context.get<{ total: number | null }>(
           `SELECT SUM(amount_base) AS total FROM treasury_cheque
            WHERE direction = 'received' AND party_account_id = ? AND deleted_at IS NULL
-             AND status IN (${statuses.map(() => "?").join(", ")})`,
+             AND status IN (${statuses.map(() => "?").join(", ")})${
+               isPosted ? " AND entry_party_movement_id IS NOT NULL" : ""
+             }`,
           partyAccountId,
           ...statuses
         )?.total ?? 0
       );
-    const portfolio = total(OPEN_RECEIVED);
-    const endorsed = total(["endorsed"]);
-    const bounced = total(["bounced", "in_follow_up"]);
+    const back = ["bounced", "in_follow_up"];
     return {
       partyAccountId,
-      portfolio,
-      endorsed,
-      bounced,
-      total: sum([portfolio, endorsed, bounced]),
+      portfolio: total(OPEN_RECEIVED),
+      endorsed: total(["endorsed"]),
+      bounced: total(back),
+      total: total([...OPEN_RECEIVED, "endorsed", ...back], true),
     };
   };
 

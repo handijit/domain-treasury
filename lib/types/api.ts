@@ -369,6 +369,10 @@ type ChequeRisk = {
   endorsed: Kurus;
   /** Bounced or in legal follow-up. */
   bounced: Kurus;
+  /**
+   * What the account's balance does not show: the unpaid cheques whose entry still stands on the
+   * account. A bounced one's debt is back on the balance, so it is not counted again.
+   */
   total: Kurus;
 };
 /** Opening a cash register's shift. */

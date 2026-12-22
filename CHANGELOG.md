@@ -12,6 +12,8 @@ All notable changes to this package are documented here. The format follows
 
 - A currency is written as people read it ("TL", "g has") in the dialogs, the account list and the refusals; the
   code itself was shown. Requires `@handijitcom/tr-codes` ^1.4.0 (`currencyLabelOf`).
+- `chequeRisk(...).total` counts only the unpaid cheques whose entry stands on the account: a bounced cheque's debt
+  is back on the balance, and adding the total to it counted that debt twice. `bounced` still says it on its own.
 
 ## [3.8.0] - 2026-12-22
 

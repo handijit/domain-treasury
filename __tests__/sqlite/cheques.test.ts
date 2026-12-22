@@ -782,6 +782,11 @@ describe("taking a step back", () => {
     expect(balanceOf(supplier)).toBe(tl(1_000));
     move("bounced");
     expect([balanceOf(supplier), balanceOf(ali)]).toEqual([0, 0]);
+    // The debt is back on the balance: said on its own, not in the total a second time.
+    expect(service.chequeRisk(ali)).toMatchObject({
+      bounced: tl(1_000),
+      total: 0,
+    });
     expect(back(w, id)?.cheque).toMatchObject({
       status: "endorsed",
       location: "party",
@@ -792,7 +797,10 @@ describe("taking a step back", () => {
       tl(1_000),
       tl(-1_000),
     ]);
-    expect(service.chequeRisk(ali).endorsed).toBe(tl(1_000));
+    expect(service.chequeRisk(ali)).toMatchObject({
+      endorsed: tl(1_000),
+      total: tl(1_000),
+    });
     const home = back(w, id);
     expect(home?.endorsements).toEqual([]);
     expect(home?.cheque.locationPartyName).toBeNull();
