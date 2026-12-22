@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-22
+
+### Fixed
+
+- `CashCloseWizard`: what stands in the way of the close stood closer to the count than one rhythm.
+
 ## [3.1.1] - 2026-12-22
 
 ### Fixed
