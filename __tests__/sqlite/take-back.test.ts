@@ -358,6 +358,13 @@ describe("the movements of every account", () => {
       total: 3,
       rows: [{ kind: "income" }],
     });
+    // The count stops where it is told to, and says so only when there are more.
+    const capped = service.movements({ countLimit: 2 });
+    expect(capped).toMatchObject({ total: 2, isTotalCapped: true });
+    expect(capped.rows).toHaveLength(3);
+    const whole = service.movements({ countLimit: 3 });
+    expect(whole.total).toBe(3);
+    expect(whole).not.toHaveProperty("isTotalCapped");
     // One of them, those of a category, and only what stands.
     const rent = service.createCategory({ kind: "expense", name: "Kira" });
     const paid = service.recordMovement({

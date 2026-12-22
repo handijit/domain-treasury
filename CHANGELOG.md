@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-22
+
+### Added
+
+- `movements({ countLimit })` counts no further than the limit: the page answers `total: countLimit` and
+  `isTotalCapped: true` when there are more. Without it the count is the whole one, as before.
+
+### Fixed
+
+- `CashCloseWizard` calls `onDone` only while it is on screen: whoever opened another page before the close was
+  written was pulled back to the till. A refusal that comes after they left is said in a notice.
+
 ## [3.9.0] - 2026-12-22
 
 ### Added

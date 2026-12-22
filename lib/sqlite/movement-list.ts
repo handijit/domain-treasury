@@ -62,10 +62,12 @@ const createMovementList = (
     const from = `FROM treasury_movement m
       JOIN treasury_account a ON a.id = m.account_id AND a.deleted_at IS NULL
       ${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`}`;
-    const { total } = context.get<{ total: number }>(
-      `SELECT COUNT(*) AS total ${from}`,
-      ...params
-    ) as { total: number };
+    const { countLimit } = query;
+    const { count } = context.get<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM (SELECT 1 ${from} LIMIT ?)`,
+      ...params,
+      countLimit === undefined ? -1 : countLimit + 1
+    ) as { count: number };
     const rows = context
       .all<ListedRow>(
         `SELECT ${COLUMNS}, a.name AS account_name, ${ACCOUNT_KIND_SQL} AS account_kind,
@@ -88,7 +90,9 @@ const createMovementList = (
           }),
         };
       });
-    return { rows, total };
+    return countLimit !== undefined && count > countLimit
+      ? { rows, total: countLimit, isTotalCapped: true }
+      : { rows, total: count };
   };
 
   const downPayments: TreasuryApi["downPayments"] = (query = {}) => {

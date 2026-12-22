@@ -188,6 +188,8 @@ type MovementListQuery = {
   offset?: number;
   /** Default 200, at most 1000. */
   limit?: number;
+  /** Counts no further than this: a list of many thousand opens without counting them all. */
+  countLimit?: number;
 };
 /** A movement as a list of every account shows it. */
 type MovementListRow = Movement & {
@@ -203,6 +205,8 @@ type MovementPage = {
   rows: MovementListRow[];
   /** Rows matching the query (all pages). */
   total: number;
+  /** The count stopped at the query's `countLimit`: there are more than `total`. */
+  isTotalCapped?: true;
 };
 /** Whose down payments (kapora) to list. */
 type DownPaymentQuery = {

@@ -88,6 +88,53 @@ beforeEach(() => {
 });
 
 describe("the day end wizard", () => {
+  test.each([
+    ["closed", undefined],
+    ["refused", new Error("Kasa az önce kapatıldı.")],
+  ])(
+    "whoever leaves while the day is being %s stays where they went",
+    async (_, refusal) => {
+      const world = screenWorld();
+      const failure = vi.spyOn(toast, "error");
+      let settle = (): void => undefined;
+      const close = vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            settle = () => {
+              if (refusal === undefined) resolve();
+              else reject(refusal);
+            };
+          })
+      );
+      const onDone = vi.fn();
+      const { unmount } = show(
+        <CashCloseWizard
+          port={portOf(world, [{ id: world.till.id }], { close })}
+          onDone={onDone}
+        />
+      );
+      fireEvent.change(await screen.findByLabelText(/^Sayılan tutar \(TL\)/), {
+        target: { value: "1000,00" },
+      });
+      click(NEXT);
+      await screen.findByText(t.cashClose.note);
+      click(t.cashClose.close);
+      await waitFor(() => {
+        expect(close).toHaveBeenCalled();
+      });
+      unmount();
+      settle();
+      const said = refusal === undefined ? success : failure;
+      await waitFor(() => {
+        expect(said).toHaveBeenCalledTimes(1);
+      });
+      expect(said.mock.calls[0]?.[0]).toBe(
+        refusal?.message ?? t.cashClose.closed
+      );
+      expect(onDone).not.toHaveBeenCalled();
+    }
+  );
+
   test("one till, one total: opened first, the count and the reason asked for, closed, its report offered", async () => {
     const world = screenWorld();
     const print = vi.fn();

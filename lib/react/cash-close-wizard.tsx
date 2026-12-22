@@ -35,7 +35,7 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Choice, TextInput } from "./fields";
@@ -100,7 +100,7 @@ type CashClosePort = {
 
 type CashCloseWizardProps = {
   port: CashClosePort;
-  /** Closed or given up. */
+  /** Closed or given up; not called for a close that ends after the user left the page. */
   onDone: () => void;
   /** The program's own steps between the counts and the finish (gold counted by kind). */
   extraSteps?: readonly WizardStep[];
@@ -385,6 +385,14 @@ const CashCloseWizard = ({
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<Readonly<Record<string, Entry>>>({});
   const [isChecked, setIsChecked] = useState(false);
+  // Whoever left while the close was being written stays where they went.
+  const isOnScreen = useRef(false);
+  useEffect(() => {
+    isOnScreen.current = true;
+    return () => {
+      isOnScreen.current = false;
+    };
+  }, []);
 
   const load = useCallback(() => {
     readOpen(port, t).then(setDay, (cause: unknown) => {
@@ -539,9 +547,12 @@ const CashCloseWizard = ({
     try {
       await port.close(counts);
     } catch (cause) {
+      const refusal = messageOf(cause, failed);
+      // The wizard that would say it is gone with its page.
+      if (!isOnScreen.current) toast.error(refusal);
       // Money may have moved since the day was read: the figures shown are the ones refused.
       await readAgain().catch(() => undefined);
-      throw new Error(messageOf(cause, failed), { cause });
+      throw new Error(refusal, { cause });
     }
     const { print } = port;
     toast.success(
@@ -558,7 +569,7 @@ const CashCloseWizard = ({
             },
           }
     );
-    onDone();
+    if (isOnScreen.current) onDone();
   };
 
   return (
