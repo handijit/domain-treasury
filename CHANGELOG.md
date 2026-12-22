@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-22
+
+### Fixed
+
+- A currency is written as people read it ("TL", "g has") in the dialogs, the account list and the refusals; the
+  code itself was shown. Requires `@handijitcom/tr-codes` ^1.4.0 (`currencyLabelOf`).
+
 ## [3.8.0] - 2026-12-22
 
 ### Added

@@ -8,6 +8,7 @@ import type {
   TransferInput,
   TreasuryAccountId,
 } from "@handijitcom/domain-treasury";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -133,7 +134,7 @@ const TransferForm = ({
 
   const options = accounts.map((account) => ({
     value: account.id,
-    label: `${account.name} (${account.currency})`,
+    label: `${account.name} (${currencyLabelOf(account.currency)})`,
   }));
 
   return (
@@ -179,7 +180,7 @@ const TransferForm = ({
             error={errorOf("amount")}
             isRequired
             isNumeric
-            suffix={from?.currency ?? BASE_CURRENCY}
+            suffix={currencyLabelOf(from?.currency ?? BASE_CURRENCY)}
             testId="transfer-amount"
           />
           {differs && (
@@ -190,7 +191,7 @@ const TransferForm = ({
               error={errorOf("toAmount")}
               isRequired
               isNumeric
-              suffix={to.currency}
+              suffix={currencyLabelOf(to.currency)}
               testId="transfer-to-amount"
             />
           )}

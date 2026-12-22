@@ -20,7 +20,7 @@ import {
   countTotal,
   denominationsOf,
 } from "@handijitcom/domain-treasury";
-import { minorUnitOf } from "@handijitcom/tr-codes";
+import { currencyLabelOf, minorUnitOf } from "@handijitcom/tr-codes";
 import {
   Alert,
   Button,
@@ -254,7 +254,7 @@ const TillCount = ({
     till.summary;
   const { currency } = account;
   const minorDigits = minorUnitOf(currency);
-  const unit = currency === "TRY" ? "TL" : currency;
+  const unit = currencyLabelOf(currency);
   const money = (amount: Kurus): string => formatMoney(amount, currency);
   const denominations = denominationsFor(till);
   const expenses = byKind.find((row) => row.kind === "expense");

@@ -109,7 +109,7 @@ describe("the cheques screen", () => {
       /^Yeni durum/,
       TREASURY_TEXTS.chequeStatuses.sent_for_collection
     );
-    await choose(/^Hesap/, "Ziraat (TRY)");
+    await choose(/^Hesap/, "Ziraat (TL)");
     fireEvent.click(
       within(move).getByRole("button", { name: s.chequeMove.save })
     );

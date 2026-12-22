@@ -68,7 +68,7 @@ describe("the accounts screen", () => {
     });
     await screen.findByText("Ziraat");
     click(s.accounts.receipt);
-    await choose(/^Hesap/, "Merkez kasa (TRY)");
+    await choose(/^Hesap/, "Merkez kasa (TL)");
     type(/^Tutar/, "250,00");
     type(/^Cari/, "Ayşe");
     click(s.movement.saveAndPrint);
@@ -336,7 +336,7 @@ describe("the movement dialog", () => {
     expect(
       await screen.findByText(TREASURY_TEXTS.validation.required)
     ).toBeTruthy();
-    await choose(/^Hesap/, "Merkez kasa (TRY)");
+    await choose(/^Hesap/, "Merkez kasa (TL)");
     type(/^Tutar/, "410");
     click(/^Cari$/);
     click(s.movement.save);
@@ -362,7 +362,7 @@ describe("the movement dialog", () => {
       />,
       { client: world.client }
     );
-    await screen.findByText("Merkez kasa (TRY)");
+    await screen.findByText("Merkez kasa (TL)");
     type(/^Tutar/, "5.000");
     click(s.movement.save);
     expect(await screen.findByText(/yeterli bakiye yok/)).toBeTruthy();
@@ -383,12 +383,12 @@ describe("the transfer dialog", () => {
       <TransferDialog isOpen fromAccountId={world.till.id} onClose={onClose} />,
       { client: world.client }
     );
-    await screen.findAllByText("Merkez kasa (TRY)");
+    await screen.findAllByText("Merkez kasa (TL)");
     click(s.transfer.save);
     expect(
       await screen.findAllByText(TREASURY_TEXTS.validation.required)
     ).not.toHaveLength(0);
-    await choose(/^Alan hesap/, "Ziraat (TRY)");
+    await choose(/^Alan hesap/, "Ziraat (TL)");
     type(/^Tutar/, "100");
     type(/^Açıklama/, "Bankaya");
     click(s.transfer.save);

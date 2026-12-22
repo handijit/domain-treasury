@@ -49,7 +49,7 @@ import type {
   ProjectId,
   SessionId,
 } from "@handijitcom/domain-treasury";
-import { minorUnitOf } from "@handijitcom/tr-codes";
+import { currencyLabelOf, minorUnitOf } from "@handijitcom/tr-codes";
 
 import type { AccountRow, MovementRow } from "./rows";
 import {
@@ -383,7 +383,7 @@ const createContext = (
     return rate === null || rate === undefined
       ? fail(
           "RATE_REQUIRED",
-          { currency },
+          { currency: currencyLabelOf(currency) },
           { [field]: texts.validation.invalidRate }
         )
       : rate;

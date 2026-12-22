@@ -17,6 +17,7 @@ import {
   findTransition,
 } from "@handijitcom/domain-treasury";
 import { Button, Modal, UIVariant } from "@handijitcom/ui";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -79,7 +80,7 @@ const ChequeMoveDialog = ({
     )
     .map((account) => ({
       value: account.id,
-      label: `${account.name} (${account.currency})`,
+      label: `${account.name} (${currencyLabelOf(account.currency)})`,
     }));
   const askPartyRate =
     transition?.needs === "party" &&
@@ -211,7 +212,9 @@ const ChequeMoveDialog = ({
             <TextInput label={t.partyTaxId} value={taxId} onChange={setTaxId} />
             {askPartyRate && (
               <TextInput
-                label={fillText(t.partyRate, { currency: party.currency })}
+                label={fillText(t.partyRate, {
+                  currency: currencyLabelOf(party.currency),
+                })}
                 value={partyRateText}
                 onChange={setPartyRateText}
                 error={submit.fields.partyRate}

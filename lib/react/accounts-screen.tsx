@@ -10,6 +10,7 @@ import type {
 } from "@handijitcom/domain-treasury";
 import { ACCOUNT_KINDS } from "@handijitcom/domain-treasury";
 import { Badge, SegmentedControl, UIVariant } from "@handijitcom/ui";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -86,7 +87,7 @@ const AccountsScreen = ({
       label: t.currency,
       width: "90px",
       drop: 2,
-      render: (row) => row.account.currency,
+      render: (row) => currencyLabelOf(row.account.currency),
     },
     {
       key: "balance",

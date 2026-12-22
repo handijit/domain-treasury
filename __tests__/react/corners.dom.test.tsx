@@ -58,7 +58,7 @@ describe("the accounts screen's corners", () => {
     expect(await screen.findByText("· ZB")).toBeTruthy();
     expect(screen.getByText("-50,00 TL").className).toContain("negative");
     click(s.accounts.receipt);
-    await choose(/^Hesap/, "Merkez kasa (TRY)");
+    await choose(/^Hesap/, "Merkez kasa (TL)");
     type(/^Tutar/, "1");
     click(s.movement.save);
     await waitFor(() => {
@@ -95,8 +95,8 @@ describe("the dialogs' corners", () => {
     expect(
       await screen.findAllByText(TREASURY_TEXTS.validation.required)
     ).toHaveLength(2);
-    await choose(/^Gönderen hesap/, "Merkez kasa (TRY)");
-    await choose(/^Alan hesap/, "Merkez kasa (TRY)");
+    await choose(/^Gönderen hesap/, "Merkez kasa (TL)");
+    await choose(/^Alan hesap/, "Merkez kasa (TL)");
     type(/^Tutar\*/, "1");
     click(s.transfer.save);
     expect(
@@ -138,7 +138,7 @@ describe("the dialogs' corners", () => {
       />,
       { client: broken }
     );
-    await choose(/^Alan hesap/, "Ziraat (TRY)");
+    await choose(/^Alan hesap/, "Ziraat (TL)");
     type(/^Tutar\*/, "1");
     click(s.transfer.save);
     expect(await screen.findByText(s.common.failed)).toBeTruthy();

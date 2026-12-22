@@ -9,6 +9,7 @@ import type {
 } from "@handijitcom/domain-treasury";
 import { PAYMENT_METHODS } from "@handijitcom/domain-treasury";
 import { Button, Modal, UIVariant } from "@handijitcom/ui";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -131,7 +132,7 @@ const MovementDialog = ({
 
   const options = (accounts.data ?? []).map((item) => ({
     value: item.id,
-    label: `${item.name} (${item.currency})`,
+    label: `${item.name} (${currencyLabelOf(item.currency)})`,
   }));
 
   return (
@@ -196,7 +197,7 @@ const MovementDialog = ({
             error={errorOf("amount")}
             isRequired
             isNumeric
-            suffix={account?.currency ?? base}
+            suffix={currencyLabelOf(account?.currency ?? base)}
             testId="movement-amount"
           />
           <DateInput
@@ -235,7 +236,9 @@ const MovementDialog = ({
         )}
         {needsPartyRate && (
           <TextInput
-            label={fillText(t.partyRate, { currency: partyCurrency })}
+            label={fillText(t.partyRate, {
+              currency: currencyLabelOf(partyCurrency),
+            })}
             value={values.partyRate}
             onChange={set("partyRate")}
             error={errorOf("partyRate")}

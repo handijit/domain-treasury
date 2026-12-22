@@ -18,6 +18,7 @@ import {
   validateAccountPatch,
 } from "@handijitcom/domain-treasury";
 import { compareTr, formatIban } from "@handijitcom/tr";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 
 import type { Context } from "./context";
 import type { AccountRow } from "./rows";
@@ -114,7 +115,7 @@ const createAccounts = (
         exceptId
       ) !== undefined
     ) {
-      fail("DUPLICATE_OWNER", { currency });
+      fail("DUPLICATE_OWNER", { currency: currencyLabelOf(currency) });
     }
   };
 

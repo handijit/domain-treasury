@@ -5,7 +5,7 @@ import {
   parseRate,
 } from "@handijitcom/app-kit";
 import type { Kurus, Ppm } from "@handijitcom/decimal";
-import { isCurrencyCode } from "@handijitcom/tr-codes";
+import { currencyLabelOf, isCurrencyCode } from "@handijitcom/tr-codes";
 import type {
   Account,
   AccountInput,
@@ -319,7 +319,7 @@ const AccountForm = ({
               onChange={set("openingBalance")}
               error={errorOf("openingBalance")}
               isNumeric
-              suffix={values.currency}
+              suffix={currencyLabelOf(values.currency)}
             />
             <DateInput
               label={t.openingDate}

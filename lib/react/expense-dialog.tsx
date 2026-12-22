@@ -3,7 +3,7 @@ import { fillText, formatPct } from "@handijitcom/app-kit";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type { Kurus, Pct2, Rate6 } from "@handijitcom/decimal";
-import { minorUnitOf } from "@handijitcom/tr-codes";
+import { currencyLabelOf, minorUnitOf } from "@handijitcom/tr-codes";
 import {
   Field,
   FormGrid,
@@ -135,7 +135,7 @@ const ExpenseDialog = ({
       <FormGrid>
         <FormGridItem span={4}>
           <Field
-            label={`${t.amount} (${isForeign ? currency : "TL"})`}
+            label={`${t.amount} (${currencyLabelOf(currency)})`}
             error={submit.fields.amount}
             isRequired
             requiredLabel={texts.screens.common.required}
@@ -174,7 +174,7 @@ const ExpenseDialog = ({
         {isForeign && (
           <FormGridItem span={6}>
             <Field
-              label={fillText(t.rate, { currency })}
+              label={fillText(t.rate, { currency: currencyLabelOf(currency) })}
               error={submit.fields.rate}
               isRequired
               requiredLabel={texts.screens.common.required}

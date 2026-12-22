@@ -24,6 +24,7 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -219,7 +220,9 @@ const ChequeEntryDialog = ({
           />
           {askPartyRate && (
             <TextInput
-              label={fillText(t.partyRate, { currency: party.currency })}
+              label={fillText(t.partyRate, {
+                currency: currencyLabelOf(party.currency),
+              })}
               value={partyRateText}
               onChange={setPartyRateText}
               error={submit.fields.partyRate}

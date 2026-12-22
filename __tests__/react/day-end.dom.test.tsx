@@ -229,7 +229,7 @@ describe("the day end wizard", () => {
     const steps = [
       [/^Sayılan tutar \(TL\)/, "1000"],
       [/^Sayılan tutar \(USD\)/, "100"],
-      [/^Sayılan tutar \(HAS-G\)/, "12,340"],
+      [/^Sayılan tutar \(g has\)/, "12,340"],
     ] as const;
     for (const [label, value] of steps) {
       await screen.findByLabelText(label);
@@ -517,6 +517,7 @@ describe("the expense dialog", () => {
         accounts={[
           { id: "till", name: "Merkez kasa" },
           { id: "usd", name: "Dolar kasası", currency: "USD" },
+          { id: "gold", name: "Altın kasası", currency: "HAS-G" },
         ]}
         categories={[
           { id: "fuel", name: "Yakıt" },
@@ -532,6 +533,10 @@ describe("the expense dialog", () => {
       await screen.findByText(TREASURY_TEXTS.validation.amountPositive)
     ).toBeTruthy();
     expect(screen.getByText(TREASURY_TEXTS.validation.required)).toBeTruthy();
+    // Gold is written as people read it, never by its code.
+    await choose(/^Ödendiği hesap/, "Altın kasası");
+    expect(screen.getByLabelText(/^Tutar \(g has\)/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Kur \(1 g has kaç TL/)).toBeTruthy();
     await choose(/^Ödendiği hesap/, "Dolar kasası");
     type(/^Tutar \(USD\)/, "12,50");
     click(t.expense.save);
@@ -658,8 +663,8 @@ describe("the transfer over a program's own operations", () => {
         onClose={onClose}
       />
     );
-    await choose(/^Gönderen hesap/, "Merkez kasa (TRY)");
-    await choose(/^Alan hesap/, "Ziraat (TRY)");
+    await choose(/^Gönderen hesap/, "Merkez kasa (TL)");
+    await choose(/^Alan hesap/, "Ziraat (TL)");
     type(/^Tutar/, "100");
     click(t.transfer.save);
     expect(await screen.findByText("Kasada para yok.")).toBeTruthy();

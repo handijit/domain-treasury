@@ -13,6 +13,7 @@ import type {
   PosPendingItem,
 } from "@handijitcom/domain-treasury";
 import { Button, Checkbox, Modal, UIVariant } from "@handijitcom/ui";
+import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
@@ -191,14 +192,14 @@ const PosSettlementDialog = ({
           <ShownValue
             label={t.gross}
             value={formatKurus(gross, currency)}
-            suffix={currency}
+            suffix={currencyLabelOf(currency)}
           />
           <TextInput
             label={t.commission}
             value={commissionText ?? formatKurus(expected, currency)}
             onChange={setCommissionText}
             error={submit.fields.commission}
-            suffix={currency}
+            suffix={currencyLabelOf(currency)}
             isNumeric
             testId="pos-commission"
           />
@@ -209,7 +210,7 @@ const PosSettlementDialog = ({
                 ? ""
                 : formatKurus(asKurus(gross - commission), currency)
             }
-            suffix={currency}
+            suffix={currencyLabelOf(currency)}
           />
         </div>
       </div>
