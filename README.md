@@ -175,7 +175,7 @@ the texts (`TREASURY_TEXTS`), the printed layouts (`treasuryTemplates`, `receipt
 ### Service (`@handijitcom/domain-treasury/sqlite`)
 
 `createTreasuryService(data, options)` gives the `TreasuryApi`, `cashBridge`, `accountFor`,
-`defaultAccount` (the same account, nothing made or opened), `dayTills` and `movePartyAccount`; `accountRecord(treasury, options)` serves the accounts to the engine. Options:
+`defaultAccount` (the same account, nothing made or opened), `dayTills`, `movePartyAccount` and `removePartyMoney`; `accountRecord(treasury, options)` serves the accounts to the engine. Options:
 `ledger` (domain-party's `LedgerService`, or a function giving it), `timeZone`,
 `extraMovementKinds`, `texts` (the program's words), `requireReversalReason`, `depositPartyKind`, `onEvent` (called inside the
 transaction; a throw undoes the write). `migrateTreasurySchema(db)`, `TREASURY_MODULE`,
@@ -226,6 +226,13 @@ const party = createPartyStore(data, {
   onAccountMerge: treasury.movePartyAccount,
 });
 ```
+
+`removePartyMoney({ lines, partyAccountIds?, reason? })` takes a removed customer's or vehicle's money
+out of the tills, in the transaction that removes the rest and before the party's movements go. A line
+goes whole or, when it paid for something that stays too, keeps that part (`Movement.removedAmount`); its
+receipt still prints what was given. A closed shift keeps its count and prints its report as it did;
+`SessionSummary.removed` says on the screen what left its lines since. The open shift expects less
+(`removedBefore`). No undo takes it back, and a cheque that left the portfolio is refused.
 
 ### Screens (`@handijitcom/domain-treasury/react`)
 

@@ -34,6 +34,7 @@ import type {
   AccountRecord,
   DayTill,
   DayTillsInput,
+  RemovePartyMoneyInput,
   TreasuryService,
 } from "../lib/sqlite";
 
@@ -56,6 +57,7 @@ describe("type surface", () => {
           toId: PartyAccountId,
           reason?: string | null
         ) => Record<string, number>;
+        removePartyMoney: (input: RemovePartyMoneyInput) => void;
       }
     >();
     expectTypeOf<TreasuryClient>().toEqualTypeOf<

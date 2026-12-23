@@ -6,6 +6,16 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `removePartyMoney({ lines, partyAccountIds?, reason? })` on the service: the money of a removed customer or
+  vehicle leaves the tills. A line that also paid for something that stays keeps that part. Balances may go
+  below zero.
+- `Movement.removedAmount`, `SessionSummary.removed`, `removedBefore` and `asClosed`, all absent when nothing
+  was removed. A receipt and a closed day's report print as they first did; the day end says "Silinen
+  kayıtlar" when the open day began with money that left since.
+- Schema version 4: the amount a line first had, what left a shift, the totals it closed with.
+
 ## [3.13.0] - 2026-12-23
 
 ### Added

@@ -137,6 +137,24 @@ describe("the day end wizard", () => {
     }
   );
 
+  test("money that left with a removed customer is named, and not expected", async () => {
+    const world = screenWorld();
+    const [line] = world.service.statement({ accountId: world.till.id }).rows;
+    world.service.openSession({ accountId: world.till.id, date: DAY });
+    world.service.removePartyMoney({
+      lines: [{ id: line!.id, amount: tl(200) }],
+    });
+    show(
+      <CashCloseWizard
+        port={portOf(world, [{ id: world.till.id }])}
+        onDone={vi.fn()}
+      />
+    );
+    expect(await screen.findByText(t.cashClose.removed)).toBeTruthy();
+    expect(screen.getByText("200,00 TL")).toBeTruthy();
+    expect(screen.getByText("800,00 TL")).toBeTruthy();
+  });
+
   test("one till, one total: opened first, the count and the reason asked for, closed, its report offered", async () => {
     const world = screenWorld();
     const print = vi.fn();

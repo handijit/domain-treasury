@@ -386,6 +386,16 @@ const createReports = (
     ) {
       fail("NO_RECEIPT");
     }
+    // What was given to the payer: a removal since took out of the line, not out of the paper.
+    const first = context.get<{
+      amount: number;
+      base: number;
+    }>(
+      `SELECT COALESCE(first_amount, amount) AS amount,
+              COALESCE(first_amount_base, amount_base) AS base
+         FROM treasury_movement WHERE id = ?`,
+      movementId
+    ) as { amount: number; base: number };
     return {
       kind: NUMBERED_KINDS[movement.kind] === "TH" ? "collection" : "payment",
       // A plain receipt or payment reads as it did before these fields.
@@ -400,10 +410,10 @@ const createReports = (
           }),
       number: movement.number as string,
       date: movement.date,
-      amount: asKurus(Math.abs(movement.amount)),
+      amount: asKurus(Math.abs(first.amount)),
       currency: movement.currency,
       rate: movement.rate,
-      amountBase: asKurus(Math.abs(movement.amountBase)),
+      amountBase: asKurus(Math.abs(first.base)),
       method: movement.method,
       accountName: context.account(movement.accountId).name,
       partyName: movement.partyName,

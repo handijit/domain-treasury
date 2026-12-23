@@ -112,6 +112,8 @@ const createSessions = (
         opened_by: context.user(),
         breakdown: [],
         comparisons: [],
+        removed: 0,
+        removed_before: 0,
       });
       const session = toSession(sessionRow(row.id as SessionId));
       if (isDifferent)
@@ -191,13 +193,15 @@ const createSessions = (
   };
 
   const sessionSummary = (sessionId: SessionId): SessionSummary => {
-    const session = toSession(sessionRow(sessionId));
+    const row = sessionRow(sessionId);
+    const session = toSession(row);
     const { totalIn, totalOut, movementCount, byKind, byMethod } =
       totals(sessionId);
     // A closed shift's expected is what it was when it closed (the difference movement came
     // after the count).
     const expected =
-      session.expected ?? asKurus(session.openingCount + totalIn - totalOut);
+      session.expected ??
+      asKurus(session.openingCount + totalIn - totalOut - row.removed_before);
     return {
       session,
       account: context.account(session.accountId),
@@ -207,6 +211,17 @@ const createSessions = (
       byMethod,
       byKind,
       movementCount,
+      ...(row.removed === 0 ? {} : { removed: row.removed }),
+      ...(row.removed_before === 0
+        ? {}
+        : { removedBefore: row.removed_before }),
+      ...(row.closed_totals === null
+        ? {}
+        : {
+            asClosed: JSON.parse(row.closed_totals) as NonNullable<
+              SessionSummary["asClosed"]
+            >,
+          }),
     };
   };
 
@@ -267,7 +282,9 @@ const createSessions = (
     }
     invalid(fields);
     const { totalIn, totalOut } = totals(row.id);
-    const expected = asKurus(row.opening_count + totalIn - totalOut);
+    const expected = asKurus(
+      row.opening_count + totalIn - totalOut - row.removed_before
+    );
     const difference = countDifference(expected, counted as Kurus);
     const note = input.note?.trim() ?? "";
     if (difference !== 0 && note === "") {

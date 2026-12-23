@@ -78,6 +78,8 @@ type SessionPrintData = {
   byKind: { label: string; in: number; out: number }[];
   totalIn: number;
   totalOut: number;
+  /** What removed records took out of the money the shift began with; absent when nothing. */
+  removedBefore?: number;
   expected: number;
   counted: number;
   difference: number;
@@ -215,7 +217,7 @@ const sessionPrintData = (
     kinds?: readonly MovementKindDefinition[];
   }
 ): SessionPrintData => {
-  const { session, account } = summary;
+  const { session, account, asClosed: printed = summary } = summary;
   const counted = session.counted ?? summary.expected;
   const difference = session.difference ?? counted - summary.expected;
   const inWords = (amount: number): string =>
@@ -242,13 +244,17 @@ const sessionPrintData = (
     closingDate: session.closingDate,
     closedAt: session.closedAt,
     openingCount: session.openingCount,
-    byKind: summary.byKind.map((row) => ({
+    // The report is what it was at the close, whatever was removed since.
+    byKind: printed.byKind.map((row) => ({
       label: kindLabel(row.kind),
       in: row.in,
       out: row.out,
     })),
-    totalIn: summary.totalIn,
-    totalOut: summary.totalOut,
+    totalIn: printed.totalIn,
+    totalOut: printed.totalOut,
+    ...(summary.removedBefore === undefined
+      ? {}
+      : { removedBefore: summary.removedBefore }),
     expected: summary.expected,
     counted,
     difference,
@@ -365,6 +371,7 @@ ${field(p.openingCount, "{{openingCount | money:currency}}")}
 </table>`;
   // A closing kept before its data said the difference in words prints the amount as it did.
   const result = `<table class="hd-totals">
+{{#if removedBefore}}<tr><td>${text(p.removed)}</td><td>{{removedBefore | money:currency}}</td></tr>{{/if}}
 <tr><td>${text(p.expected)}</td><td>{{expected | money:currency}}</td></tr>
 <tr><td>${text(p.counted)}</td><td>{{counted | money:currency}}</td></tr>
 <tr><td>${text(p.difference)}</td><td>{{#if differenceText}}{{differenceText}}{{else}}{{difference | money:currency}}{{/if}}</td></tr>

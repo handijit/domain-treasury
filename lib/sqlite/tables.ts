@@ -121,6 +121,9 @@ const session = {
       specName: "teslim_tutari",
     },
     handover_group_id: { type: "text", nullable: true },
+    removed: { type: "integer", scale: "kurus" },
+    removed_before: { type: "integer", scale: "kurus" },
+    closed_totals: { type: "json", nullable: true },
   },
   description:
     "A shift of a cash register (vardiya), from its opening count to its closing count; amounts in its account's currency.",
@@ -373,6 +376,8 @@ const movement = defineTable({
     },
     printed_series: { type: "text", nullable: true, specName: "matbu_seri" },
     printed_no: { type: "integer", nullable: true, specName: "matbu_sira" },
+    first_amount: { type: "integer", nullable: true, scale: "kurus" },
+    first_amount_base: { type: "integer", nullable: true, scale: "kurus" },
   },
   search: ["number", "description", "party_name", "document_ref"],
   description:

@@ -198,8 +198,8 @@ describe("the data contract", () => {
     const db = new DatabaseSync(":memory:");
     migrateDataTables(db);
     migratePartySchema(db);
-    expect(migrateTreasurySchema(db)).toEqual({ from: 0, to: 3 });
-    expect(migrateTreasurySchema(db)).toEqual({ from: 3, to: 3 });
+    expect(migrateTreasurySchema(db)).toEqual({ from: 0, to: 4 });
+    expect(migrateTreasurySchema(db)).toEqual({ from: 4, to: 4 });
   });
 
   test("round trip of accounts, movements, cheques and shifts between two files through a sync package's apply and merge", () => {

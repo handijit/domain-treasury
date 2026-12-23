@@ -25,6 +25,8 @@ import { createMovementList } from "./movement-list";
 import { createMovements } from "./movements";
 import { createPartyMerge } from "./party-merge";
 import { createReceiptBooks } from "./receipt-books";
+import type { RemovePartyMoneyInput } from "./removal";
+import { createPartyMoneyRemoval } from "./removal";
 import { createReports } from "./reports";
 import { createSessions } from "./sessions";
 import { createTakeBack, createTillOpener } from "./take-back";
@@ -63,6 +65,12 @@ type TreasuryService = TreasuryApi & {
     toId: PartyAccountId,
     reason?: string | null
   ) => Record<string, number>;
+  /**
+   * Takes a removed customer's or vehicle's money out of the tills, inside the transaction that
+   * removes the rest: the lines (or the part of one that was paid for what goes), the deposits
+   * and the cheques in the portfolio. Before the party's own movements go, which the lines name.
+   */
+  removePartyMoney: (input: RemovePartyMoneyInput) => void;
 };
 
 /**
@@ -123,6 +131,7 @@ const createTreasuryService = (
     defaultAccount: createDefaultAccount(api),
     dayTills: createDayTills(context, api),
     movePartyAccount: createPartyMerge(context),
+    removePartyMoney: createPartyMoneyRemoval(context, api),
   };
 };
 

@@ -173,6 +173,11 @@ type Movement = {
   /** The series and number of the pre-printed receipt (matbu makbuz) written by hand. */
   printedSeries: string | null;
   printedNo: number | null;
+  /**
+   * What a removed customer or vehicle took out of it, signed like the amount: the line paid for
+   * something that stays too. Absent on a whole line.
+   */
+  removedAmount?: Kurus;
   createdAt: string;
   /** The `access` user who wrote it, or null. */
   createdBy: string | null;

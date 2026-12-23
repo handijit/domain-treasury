@@ -258,8 +258,15 @@ const TillCount = ({
 }): ReactElement => {
   const texts = useTreasuryTexts();
   const t = texts.screens.cashClose;
-  const { account, session, totalIn, totalOut, expected, byKind } =
-    till.summary;
+  const {
+    account,
+    session,
+    totalIn,
+    totalOut,
+    expected,
+    byKind,
+    removedBefore,
+  } = till.summary;
   const { currency } = account;
   const minorDigits = minorUnitOf(currency);
   const unit = currencyLabelOf(currency);
@@ -293,6 +300,15 @@ const TillCount = ({
               ...(spent === 0
                 ? []
                 : [{ term: t.expenses, description: money(asKurus(spent)) }]),
+              // In the till when the day began, and no longer the program's: it is not expected.
+              ...(removedBefore === undefined
+                ? []
+                : [
+                    {
+                      term: t.removed,
+                      description: money(removedBefore),
+                    },
+                  ]),
               ...(till.lines ?? []).map(({ label, amount }) => ({
                 term: label,
                 description: money(amount),

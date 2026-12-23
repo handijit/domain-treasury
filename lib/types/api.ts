@@ -437,6 +437,18 @@ type SessionSummary = {
     out: Kurus;
   }[];
   movementCount: number;
+  /**
+   * What removed customers and vehicles took out of the shift's lines after it closed: a screen
+   * says it beside in and out, the printed report never does. Absent when nothing was.
+   */
+  removed?: Kurus;
+  /**
+   * What they took out of the money the open shift began with: `expected` is opening, in and out
+   * less this. Absent when nothing was.
+   */
+  removedBefore?: Kurus;
+  /** The totals as the closed shift's report was printed with, when a removal changed them since. */
+  asClosed?: Pick<SessionSummary, "totalIn" | "totalOut" | "byKind">;
 };
 /** A page of shifts. */
 type SessionQuery = {

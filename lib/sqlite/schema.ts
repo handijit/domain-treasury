@@ -440,11 +440,27 @@ CREATE UNIQUE INDEX treasury_cheque_event_reverses_idx ON treasury_cheque_event 
   WHERE reverses IS NOT NULL AND deleted_at IS NULL;
 `;
 
+/**
+ * Version 4: what a customer's removal took out of a line and a day. The line keeps the amount its
+ * receipt was printed with, a closed day the totals its report was printed with. `removed` left
+ * the shift's own lines after it closed; `removed_before` was in the till when the open shift
+ * began, so it lowers what the count is checked against.
+ */
+const REMOVAL_SQL = `
+ALTER TABLE treasury_movement ADD COLUMN first_amount INTEGER;
+ALTER TABLE treasury_movement ADD COLUMN first_amount_base INTEGER;
+ALTER TABLE treasury_session ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE treasury_session ADD COLUMN removed_before INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE treasury_session ADD COLUMN closed_totals TEXT
+  CHECK (closed_totals IS NULL OR json_valid(closed_totals));
+`;
+
 /** The steps, in order; one that was released never changes, the next one is added after it. */
 const TREASURY_SCHEMA_STEPS: readonly ModuleStep[] = Object.freeze([
   TREASURY_SCHEMA_SQL,
   STATEMENT_LINE_INDEX_SQL,
   CHEQUE_STEP_SQL,
+  REMOVAL_SQL,
 ]);
 
 /** The version this package's service expects. */

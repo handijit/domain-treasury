@@ -1,3 +1,4 @@
+import { asKurus } from "@handijitcom/decimal";
 import type { Kurus, Ppm, Rate6 } from "@handijitcom/decimal";
 import type {
   Account,
@@ -119,6 +120,7 @@ type MovementRow = {
   statement_line_id: string | null;
   printed_series: string | null;
   printed_no: number | null;
+  first_amount: Kurus | null;
   created_at: string;
   created_by: string | null;
 };
@@ -160,6 +162,9 @@ const toMovement = (row: MovementRow): Movement => ({
   statementLineId: row.statement_line_id,
   printedSeries: row.printed_series,
   printedNo: row.printed_no,
+  ...(row.first_amount === null
+    ? {}
+    : { removedAmount: asKurus(row.first_amount - row.amount) }),
   createdAt: row.created_at,
   createdBy: row.created_by,
 });
@@ -170,7 +175,7 @@ const MOVEMENT_COLUMNS = `id, account_id, number, date, value_date, kind, amount
   document_ref, description, group_id, cheque_id, session_id, reversal_of, reversed_by,
   settlement_id, source_type, source_id, method_detail, category_id, cost_center_id, project_id,
   vat_rate, vat_amount, document_ref_type, document_ref_id, statement_line_id, printed_series,
-  printed_no, created_at, created_by`;
+  printed_no, first_amount, created_at, created_by`;
 
 type ChequeRow = {
   id: ChequeId;
@@ -357,6 +362,9 @@ type SessionRow = {
   handover_account_id: TreasuryAccountId | null;
   handover_amount: Kurus | null;
   handover_group_id: string | null;
+  removed: Kurus;
+  removed_before: Kurus;
+  closed_totals: string | null;
 };
 
 const toSession = (row: SessionRow): CashSession => ({

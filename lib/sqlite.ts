@@ -22,5 +22,6 @@ export {
 } from "./sqlite/schema";
 export type { MigrateTreasuryOptions } from "./sqlite/schema";
 export { createTreasuryService } from "./sqlite/service";
+export type { RemovePartyMoneyInput } from "./sqlite/removal";
 export type { TreasuryService } from "./sqlite/service";
 export { TREASURY_TABLES } from "./sqlite/tables";
