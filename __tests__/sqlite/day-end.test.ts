@@ -81,6 +81,121 @@ describe("accountFor", () => {
   });
 });
 
+describe("a second till of one currency", () => {
+  test("never takes the first one's money, whatever it is called; the same for a POS and a bank", () => {
+    const { service } = setup();
+    for (const [method, kind] of [
+      ["cash", "cash"],
+      ["card", "pos"],
+      ["wire_transfer", "bank"],
+    ] as const) {
+      const first = service.accountFor({ method });
+      const second = service.createAccount({ kind, name: "Arka" });
+      expect(service.listAccounts({ kind })[0]?.id).toBe(second.id);
+      expect(service.accountFor({ method }).id).toBe(first.id);
+      // Out of use, the first leaves its place to the next oldest.
+      if (kind === "cash") continue;
+      const { id, version } = service.getAccount(first.id);
+      service.setAccountActive(id, version, false);
+      expect(service.accountFor({ method }).id).toBe(second.id);
+    }
+  });
+
+  test("accounts made in the same instant are told apart by their ids", () => {
+    const { db, service } = setup();
+    const ids = ["Üç", "İki", "Bir"].map(
+      (name) => service.createAccount({ kind: "cash", name }).id
+    );
+    db.exec(
+      "UPDATE treasury_account SET created_at = '2026-11-12T07:00:00.000Z'"
+    );
+    expect(service.dayTills().map(({ account }) => account.id)).toEqual(
+      [...ids].sort()
+    );
+  });
+});
+
+describe("defaultAccount", () => {
+  test("names the account money goes to, and neither makes one nor opens its day", () => {
+    const { service } = setup();
+    expect(service.defaultAccount({ method: "cash" })).toBeNull();
+    expect(service.listAccounts()).toEqual([]);
+    const till = service.createAccount({ kind: "cash", name: "Kasa" });
+    service.createAccount({ kind: "cash", name: "Arka" });
+    expect(service.defaultAccount({ method: "cash" })?.id).toBe(till.id);
+    expect(service.currentSession(till.id)).toBeNull();
+    expect(
+      service.defaultAccount({ method: "cash", currency: "USD" })
+    ).toBeNull();
+  });
+});
+
+describe("dayTills", () => {
+  test("gives every till its open day, the one cash goes to first, and leaves out a courier's and one out of use", () => {
+    const { service } = setup();
+    const dollar = service.createAccount({
+      kind: "cash",
+      name: "Dolar",
+      currency: "USD",
+    });
+    const front = service.createAccount({
+      kind: "cash",
+      name: "Ön kasa",
+      openingBalance: tl(100),
+    });
+    const back = service.createAccount({
+      kind: "cash",
+      name: "Arka kasa",
+      openingBalance: tl(40),
+    });
+    service.createAccount({
+      kind: "cash",
+      name: "Araç",
+      ownerType: "planning.resource",
+      ownerId: "0193a3c4-7e21-7a3b-9c4d-000000000001",
+    });
+    const old = service.createAccount({ kind: "cash", name: "Eski" });
+    service.setAccountActive(old.id, old.version, false);
+    expect(service.accountFor({ method: "cash" }).id).toBe(front.id);
+    const running = service.currentSession(front.id);
+
+    const tills = service.dayTills();
+    expect(tills.map(({ account }) => account.id)).toEqual([
+      front.id,
+      back.id,
+      dollar.id,
+    ]);
+    // A day that runs goes on; another opens at what its till holds.
+    expect(tills[0]?.session.id).toBe(running?.id);
+    expect(tills[1]?.session).toMatchObject({
+      openingDate: TODAY,
+      openingCount: tl(40),
+    });
+    expect(service.dayTills()).toEqual(tills);
+
+    const closed = service.closeSessions(
+      tills.map(({ account, session }) => ({
+        sessionId: session.id,
+        date: TODAY,
+        counted: account.balance,
+      }))
+    );
+    expect(closed.map(({ difference }) => difference)).toEqual([0, 0, 0]);
+  });
+
+  test("keeps to one currency and opens on the business day it is told; a file without a till gets one", () => {
+    const { service } = setup();
+    service.createAccount({ kind: "cash", name: "Dolar", currency: "USD" });
+    const tills = service.dayTills({ currency: "TRY", date: "2026-11-11" });
+    expect(tills).toHaveLength(1);
+    expect(tills[0]).toMatchObject({
+      account: { name: "Kasa", currency: "TRY" },
+      session: { openingDate: "2026-11-11" },
+    });
+    expect(service.listSessions().total).toBe(1);
+  });
+});
+
 describe("opening a day on another count", () => {
   test("needs the reason, which the difference line and the journal keep", () => {
     const { db, service } = setup();

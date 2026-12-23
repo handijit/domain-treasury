@@ -32,6 +32,8 @@ import type { PartyFieldProps } from "../lib/react";
 import type {
   AccountForInput,
   AccountRecord,
+  DayTill,
+  DayTillsInput,
   TreasuryService,
 } from "../lib/sqlite";
 
@@ -45,6 +47,10 @@ describe("type surface", () => {
       TreasuryApi & {
         cashBridge: CashBridge;
         accountFor: (input: AccountForInput) => Account;
+        defaultAccount: (
+          input: Omit<AccountForInput, "accountId">
+        ) => Account | null;
+        dayTills: (input?: DayTillsInput) => DayTill[];
         movePartyAccount: (
           fromId: PartyAccountId,
           toId: PartyAccountId,

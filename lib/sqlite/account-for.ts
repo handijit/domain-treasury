@@ -2,6 +2,7 @@ import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type {
   Account,
   AccountKind,
+  CashSession,
   TreasuryAccountId,
   TreasuryApi,
 } from "@handijitcom/domain-treasury";
@@ -20,17 +21,58 @@ type AccountForInput = {
   currency?: string;
 };
 
+/** What `dayTills` takes. */
+type DayTillsInput = {
+  /** The day a till without an open one is opened on: a business day past midnight. Default today. */
+  date?: string;
+  /** Only the tills of this currency; left out, those of every currency. */
+  currency?: string;
+};
+
+/** A till to be counted, with its open day. */
+type DayTill = { account: Account; session: CashSession };
+
+/**
+ * By age, never by name: money that names no account keeps going to the same one whatever an
+ * account added later is called.
+ */
+const byAge = (a: Account, b: Account): number =>
+  a.createdAt === b.createdAt
+    ? Number(a.id > b.id) - Number(a.id < b.id)
+    : Number(a.createdAt > b.createdAt) - Number(a.createdAt < b.createdAt);
+
+/** The active accounts of a kind that no record owns, the oldest first. */
+const ownAccounts = (
+  api: Pick<TreasuryApi, "listAccounts">,
+  kind: AccountKind
+): Account[] =>
+  api
+    .listAccounts({ kind })
+    .filter(({ ownerType }) => ownerType === null)
+    .sort(byAge);
+
 const KIND_OF: Readonly<Record<AccountMethod, "cash" | "pos" | "bank">> = {
   cash: "cash",
   card: "pos",
   wire_transfer: "bank",
 };
 
+/** The account `accountFor` gives money to when none is picked; null while there is none. */
+const createDefaultAccount =
+  (api: Pick<TreasuryApi, "listAccounts">) =>
+  ({
+    method,
+    currency = BASE_CURRENCY,
+  }: Omit<AccountForInput, "accountId">): Account | null =>
+    ownAccounts(api, KIND_OF[method]).find(
+      (each) => each.currency === currency
+    ) ?? null;
+
 /**
  * The account money goes to or comes out of by how it is paid: cash is the till's, always in its
  * open day (one is opened at what the till holds when none is: cash moved while it was closed
  * would be counted again as a difference); a card is the POS's and a transfer the bank's. Without
- * a picked account it is the first active one of the kind and currency that no record owns; one
+ * a picked account it is the oldest active one of the kind and currency that no record owns; one
  * is made only when there is none. The program does not know what that bank holds (it sees only
  * the transfers it books), so it may go below zero.
  */
@@ -61,11 +103,7 @@ const createAccountFor =
           );
       } else {
         account =
-          api
-            .listAccounts({ kind })
-            .find(
-              (each) => each.currency === currency && each.ownerType === null
-            ) ??
+          createDefaultAccount(api)({ method, currency }) ??
           api.createAccount({
             kind,
             name: texts.defaultAccounts[kind],
@@ -81,5 +119,47 @@ const createAccountFor =
       return account;
     });
 
-export { createAccountFor };
-export type { AccountForInput, AccountMethod };
+/**
+ * The tills a day end counts: every active one that no record owns, each with its day open (at
+ * what it holds when it was not), so none is left out of the count. The first is the one
+ * `accountFor` gives cash to; then its currency's others, then the other currencies', each the
+ * oldest first. A file without a till of the currency gets one.
+ */
+const createDayTills =
+  (
+    context: Context,
+    api: Pick<
+      TreasuryApi,
+      "listAccounts" | "createAccount" | "currentSession" | "openSession"
+    >
+  ) =>
+  ({ date, currency }: DayTillsInput = {}): DayTill[] =>
+    context.tx(() => {
+      const first = currency ?? BASE_CURRENCY;
+      const tills = ownAccounts(api, "cash");
+      const own = tills.filter((each) => each.currency === first);
+      const others =
+        currency === undefined
+          ? tills.filter((each) => each.currency !== first)
+          : [];
+      if (own.length === 0)
+        own.push(
+          api.createAccount({
+            kind: "cash",
+            name: context.texts.defaultAccounts.cash,
+            currency: first,
+          })
+        );
+      return [...own, ...others].map((account) => ({
+        account,
+        session:
+          api.currentSession(account.id) ??
+          api.openSession({
+            accountId: account.id,
+            date: date ?? context.today(),
+          }),
+      }));
+    });
+
+export { createAccountFor, createDayTills, createDefaultAccount };
+export type { AccountForInput, AccountMethod, DayTill, DayTillsInput };

@@ -6,6 +6,36 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-23
+
+### Added
+
+- `dayTills({ date?, currency? })` on the service: the tills a day end counts, every active one that no
+  record owns, each with its day open (`{ account, session }`). The first is the one `accountFor` gives cash
+  to, then its currency's others and the other currencies', each the oldest first.
+
+- `defaultAccount({ method, currency? })` on the service: the account `accountFor` gives money to when none
+  is picked, without making one or opening a till's day; null while there is none.
+
+### Fixed
+
+- `accountFor` without an `accountId` gives the oldest account of the kind and currency, not the first by
+  name: a second till whose name sorted before the first took the cash from then on, and a day end that
+  asked `accountFor` for its till counted that one alone.
+
+### Upgrading
+
+An engine's own code for this can go:
+
+- a default till picked with `listAccounts({ kind: "cash" })` and a sort by id (or its first row): use
+  `accountFor({ method: "cash" })`, or `defaultAccount` where nothing may be opened. A till, POS or bank the user picked goes in `accountId`, as before.
+- a day end's list of tills with its `currentSession(...) ?? openSession(...)`: use `dayTills()`. A program
+  that counts lira alone passes `currency: "TRY"`; one whose day runs past midnight passes its business day
+  as `date`, and takes its default till as `dayTills({ currency: "TRY", date })[0].account`, since
+  `accountFor` opens a till on the calendar day.
+- `closeSessions` still closes exactly the sessions it is given: compare them with `dayTills()` where a
+  missing count must be refused. Tills with an owner (a courier's, a vehicle's) are never in the list.
+
 ## [3.12.0] - 2026-12-23
 
 ### Added

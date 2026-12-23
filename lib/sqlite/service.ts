@@ -6,8 +6,12 @@ import type {
 } from "@handijitcom/domain-treasury";
 import type { DataContext } from "@handijitcom/data/sqlite";
 
-import type { AccountForInput } from "./account-for";
-import { createAccountFor } from "./account-for";
+import type { AccountForInput, DayTill, DayTillsInput } from "./account-for";
+import {
+  createAccountFor,
+  createDayTills,
+  createDefaultAccount,
+} from "./account-for";
 import { createAccounts } from "./accounts";
 import { createCashBridge } from "./cash-bridge";
 import { createCheques } from "./cheques";
@@ -40,6 +44,16 @@ type TreasuryService = TreasuryApi & {
    * till's day is open, and a file without an account of the kind gets one.
    */
   accountFor: (input: AccountForInput) => Account;
+  /**
+   * The account `accountFor` gives money to when none is picked, without making one or opening a
+   * till's day; null while there is none.
+   */
+  defaultAccount: (input: Omit<AccountForInput, "accountId">) => Account | null;
+  /**
+   * The tills a day end counts, each with its day open: every active one that no record owns, the
+   * one `accountFor` gives cash to first.
+   */
+  dayTills: (input?: DayTillsInput) => DayTill[];
   /**
    * Moves everything of one party account to another, for domain-party's `onAccountMerge`.
    * Answers how many rows moved per `table.column`.
@@ -106,6 +120,8 @@ const createTreasuryService = (
     ...api,
     cashBridge: createCashBridge(context, api),
     accountFor: createAccountFor(context, api),
+    defaultAccount: createDefaultAccount(api),
+    dayTills: createDayTills(context, api),
     movePartyAccount: createPartyMerge(context),
   };
 };

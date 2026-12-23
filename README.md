@@ -174,8 +174,8 @@ the texts (`TREASURY_TEXTS`), the printed layouts (`treasuryTemplates`, `receipt
 
 ### Service (`@handijitcom/domain-treasury/sqlite`)
 
-`createTreasuryService(data, options)` gives the `TreasuryApi`, `cashBridge`, `accountFor`
-and `movePartyAccount`; `accountRecord(treasury, options)` serves the accounts to the engine. Options:
+`createTreasuryService(data, options)` gives the `TreasuryApi`, `cashBridge`, `accountFor`,
+`defaultAccount` (the same account, nothing made or opened), `dayTills` and `movePartyAccount`; `accountRecord(treasury, options)` serves the accounts to the engine. Options:
 `ledger` (domain-party's `LedgerService`, or a function giving it), `timeZone`,
 `extraMovementKinds`, `texts` (the program's words), `requireReversalReason`, `depositPartyKind`, `onEvent` (called inside the
 transaction; a throw undoes the write). `migrateTreasurySchema(db)`, `TREASURY_MODULE`,
@@ -185,7 +185,7 @@ The account by how it is paid, a receipt taken back the next day, and what stand
 
 ```ts
 const today = todayIso(); // of @handijitcom/app-kit, in the company's time zone
-// The first till, POS or bank of the currency; made only when there is none. A till is opened.
+// The oldest till, POS or bank of the currency; made only when there is none. A till is opened.
 const register = treasury.accountFor({ method: "cash" });
 const receipt = treasury.recordReceipt({
   accountId: register.id,
@@ -255,6 +255,10 @@ instead of the client, so a program answers them from its own routes:
   onDone={close}
 />
 ```
+
+The tills to count come from `treasury.dayTills()`: every active till that no record owns, each with
+its day open, the one `accountFor` gives cash to first. `currency` keeps to one currency's, `date`
+opens them on a business day.
 
 `blockers` of the day (an open ticket, a courier's cash) hold the close until they are done.
 

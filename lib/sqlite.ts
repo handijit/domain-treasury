@@ -5,7 +5,12 @@ export type {
   AccountRecord,
   AccountRecordOptions,
 } from "./sqlite/account-record";
-export type { AccountForInput, AccountMethod } from "./sqlite/account-for";
+export type {
+  AccountForInput,
+  AccountMethod,
+  DayTill,
+  DayTillsInput,
+} from "./sqlite/account-for";
 export type { TreasuryServiceOptions } from "./sqlite/context";
 export {
   migrateTreasurySchema,
