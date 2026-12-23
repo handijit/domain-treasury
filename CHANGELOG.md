@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-24
+
 ### Added
 
 - `removePartyMoney({ lines, partyAccountIds?, reason? })` on the service: the money of a removed customer or
