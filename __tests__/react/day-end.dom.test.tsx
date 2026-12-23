@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { AppKitProvider, ReadOnlyProvider } from "@handijitcom/app-kit/react";
 import { toast } from "@handijitcom/ui";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -275,6 +277,21 @@ describe("the day end wizard", () => {
     );
     expect(await screen.findByText(t.cashClose.salesTotal)).toBeTruthy();
     expect(screen.getByText("405,00 TL")).toBeTruthy();
+    // The day's money and how it was paid are blocks of one column, a whole rhythm apart: the
+    // column gives the gap, the heading under it none of its own.
+    const sheet = document.createElement("style");
+    sheet.textContent = readFileSync("lib/react/styles.css", "utf8");
+    document.head.append(sheet);
+    const heading = screen.getByText(t.cashClose.sales);
+    const paid = heading.parentElement as HTMLElement;
+    const column = paid.parentElement as HTMLElement;
+    expect([...column.children].indexOf(paid)).toBe(1);
+    expect(column.className).toBe("hd-treasury-step");
+    expect(sheet.textContent).toMatch(
+      /\.hd-treasury-step \{[^}]*gap: var\(--hd-space-4\);/
+    );
+    expect(getComputedStyle(heading).marginTop).toBe("0px");
+    sheet.remove();
     expect(screen.getAllByText("Nakit (TL)").length).toBeGreaterThan(0);
     expect(screen.queryByText(t.cashClose.till)).toBeNull();
     type(/^Sayılan tutar \(TL\)/, "0");

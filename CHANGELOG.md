@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.11.1] - 2026-12-23
+
+### Fixed
+
+- `CashCloseWizard`: how the sales were paid stands a whole rhythm (`--hd-space-4`) under the day's money;
+  it was closer than two blocks of a page may be.
+
 ## [3.11.0] - 2026-12-23
 
 ### Added

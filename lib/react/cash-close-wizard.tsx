@@ -287,47 +287,49 @@ const TillCount = ({
   return (
     <FormGrid>
       <FormGridItem span={6}>
-        <TotalsList
-          items={[
-            // A till called just "Kasa" would read "Kasa: Kasa".
-            ...(isNamed && account.name !== t.till
-              ? [{ term: t.till, description: account.name }]
-              : []),
-            {
-              term: t.opening,
-              description: `${money(session.openingCount)} · ${openedAt}`,
-            },
-            { term: t.in, description: money(totalIn) },
-            { term: t.out, description: money(totalOut) },
-            // Part of what went out, named because it is what a count is checked against.
-            ...(spent === 0
-              ? []
-              : [{ term: t.expenses, description: money(asKurus(spent)) }]),
-            ...(till.lines ?? []).map(({ label, amount }) => ({
-              term: label,
-              description: money(amount),
-            })),
-            { term: t.expected, description: money(expected), isTotal: true },
-          ]}
-        />
-        {sales.length > 0 && (
-          <div className="hd-treasury-detail">
-            <h3>{t.sales}</h3>
-            <TotalsList
-              items={[
-                ...sales.map(({ label, amount }) => ({
-                  term: label,
-                  description: money(amount),
-                })),
-                {
-                  term: t.salesTotal,
-                  description: money(sum(sales.map(({ amount }) => amount))),
-                  isTotal: true,
-                },
-              ]}
-            />
-          </div>
-        )}
+        <div className="hd-treasury-step">
+          <TotalsList
+            items={[
+              // A till called just "Kasa" would read "Kasa: Kasa".
+              ...(isNamed && account.name !== t.till
+                ? [{ term: t.till, description: account.name }]
+                : []),
+              {
+                term: t.opening,
+                description: `${money(session.openingCount)} · ${openedAt}`,
+              },
+              { term: t.in, description: money(totalIn) },
+              { term: t.out, description: money(totalOut) },
+              // Part of what went out, named because it is what a count is checked against.
+              ...(spent === 0
+                ? []
+                : [{ term: t.expenses, description: money(asKurus(spent)) }]),
+              ...(till.lines ?? []).map(({ label, amount }) => ({
+                term: label,
+                description: money(amount),
+              })),
+              { term: t.expected, description: money(expected), isTotal: true },
+            ]}
+          />
+          {sales.length > 0 && (
+            <div className="hd-treasury-detail">
+              <h3>{t.sales}</h3>
+              <TotalsList
+                items={[
+                  ...sales.map(({ label, amount }) => ({
+                    term: label,
+                    description: money(amount),
+                  })),
+                  {
+                    term: t.salesTotal,
+                    description: money(sum(sales.map(({ amount }) => amount))),
+                    isTotal: true,
+                  },
+                ]}
+              />
+            </div>
+          )}
+        </div>
       </FormGridItem>
       <FormGridItem span={6}>
         {denominations.length === 0 ? (
