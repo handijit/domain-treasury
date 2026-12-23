@@ -212,10 +212,16 @@ describe("the day end wizard", () => {
     );
     expect(await screen.findByText(t.cashClose.expenses)).toBeTruthy();
     expect(screen.getByText("Dağıtılan bahşiş")).toBeTruthy();
+    expect(screen.queryByText(t.cashClose.sales)).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: t.cashClose.denominations })
+    ).toBeTruthy();
+    for (const coin of ["1 TL", "50 kuruş", "1 kuruş"])
+      expect(screen.getByLabelText(coin)).toBeTruthy();
     click(NEXT);
     expect(await screen.findByText(t.cashClose.countMissing)).toBeTruthy();
-    type(/^200,00 TL adedi/, "4");
-    type(/^100,00 TL adedi/, "2");
+    type(/^200 TL/, "4");
+    type(/^100 TL/, "2");
     expect(screen.getByText("1.000,00 TL")).toBeTruthy();
     type(/^Z raporu/, "310,00");
     click(NEXT);
@@ -243,6 +249,40 @@ describe("the day end wizard", () => {
     });
     // No printing in this program: the notice offers none.
     expect(success.mock.calls[0]?.[1]).toBeUndefined();
+  });
+
+  test("how the sales were paid adds up to them; a step says what is counted, a till called Kasa is not named twice", async () => {
+    const world = screenWorld();
+    const till = world.service.createAccount({
+      kind: "cash",
+      name: t.cashClose.till,
+    });
+    show(
+      <CashCloseWizard
+        port={portOf(world, [
+          {
+            id: till.id,
+            label: "Nakit (TL)",
+            sales: [
+              { label: "Nakit", amount: tl(200) },
+              { label: "Kurum payı", amount: tl(205) },
+            ],
+          },
+          { id: world.usd.id, count: "denominations" },
+        ])}
+        onDone={vi.fn()}
+      />
+    );
+    expect(await screen.findByText(t.cashClose.salesTotal)).toBeTruthy();
+    expect(screen.getByText("405,00 TL")).toBeTruthy();
+    expect(screen.getAllByText("Nakit (TL)").length).toBeGreaterThan(0);
+    expect(screen.queryByText(t.cashClose.till)).toBeNull();
+    type(/^Sayılan tutar \(TL\)/, "0");
+    click(NEXT);
+    expect(await screen.findByLabelText("100 USD")).toBeTruthy();
+    expect(screen.getByLabelText("25 sent")).toBeTruthy();
+    // The step is called by the account's own name.
+    expect(screen.queryByText(t.cashClose.till)).toBeNull();
   });
 
   test("lira, dollars and gold: a step each in its own unit, the program's own step, one close", async () => {

@@ -6,7 +6,7 @@ import {
 } from "@handijitcom/app-kit";
 import { Wizard } from "@handijitcom/app-kit/react";
 import type { WizardStep } from "@handijitcom/app-kit/react";
-import { asKurus } from "@handijitcom/decimal";
+import { asKurus, sum } from "@handijitcom/decimal";
 import type { Kurus } from "@handijitcom/decimal";
 import type {
   ClosingComparison,
@@ -48,6 +48,8 @@ const PRINT_OFFER_MS = 10_000;
 type CashCloseTill = {
   /** The till's account. */
   accountId: string;
+  /** What its step counts, when the account's name does not say it ("Nakit (TL)"). */
+  label?: string;
   /** Its open day (`sessionSummary`); null when it is closed: the wizard opens it first. */
   summary: SessionSummary | null;
   /** How it is counted; a currency without known notes is always one total. Default `total`. */
@@ -56,6 +58,8 @@ type CashCloseTill = {
   comparisons?: readonly { label: string; expected: Kurus }[];
   /** The program's own lines under the day's money (tips paid out, open tickets). */
   lines?: readonly { label: string; amount: Kurus }[];
+  /** How the day's sales were paid, summed under the day's money: what never reached the till too. */
+  sales?: readonly { label: string; amount: Kurus }[];
   /** Where the counted cash may be handed over (the office's till, a bank). */
   handoverTo?: readonly { id: string; name: string }[];
 };
@@ -116,6 +120,8 @@ type OpenDay = {
   blockers: readonly CashCloseBlocker[];
 };
 
+type Words = TreasuryTexts["screens"]["cashClose"];
+
 const NOT_READ: OpenDay = { tills: [], blockers: [] };
 
 /** What the user has entered for a till. */
@@ -141,6 +147,18 @@ const denominationsFor = (till: OpenTill): readonly number[] =>
   till.count === "denominations"
     ? denominationsOf(till.summary.account.currency)
     : [];
+
+/** A note or a coin as people say it: "200 TL", "50 kuruş". */
+const denominationText = (
+  value: number,
+  currency: string,
+  minorUnits: Words["minorUnits"]
+): string => {
+  const whole = 10 ** minorUnitOf(currency);
+  return value % whole === 0
+    ? `${String(value / whole)} ${currencyLabelOf(currency)}`
+    : `${String(value)} ${minorUnits[currency] as string}`;
+};
 
 const breakdownOf = (till: OpenTill, entry: Entry): DenominationCount[] =>
   denominationsFor(till).flatMap((value) => {
@@ -168,8 +186,6 @@ const comparisonsOf = (till: OpenTill, entry: Entry): ClosingComparison[] =>
       ? []
       : [{ label, expected, reported: asKurus(reported) }];
   });
-
-type Words = TreasuryTexts["screens"]["cashClose"];
 
 /** A difference in words: "Fark yok", "Eksik 5,00 TL", "Fazla 5,00 TL". */
 const differenceText = (
@@ -239,10 +255,13 @@ const TillCount = ({
   till,
   entry,
   isMissing,
+  isNamed,
   timeZone,
   onChange,
 }: {
   till: OpenTill;
+  /** The step does not carry the account's name: the day's money says it. */
+  isNamed: boolean;
   entry: Entry;
   isMissing: boolean;
   timeZone: string | undefined;
@@ -257,6 +276,7 @@ const TillCount = ({
   const unit = currencyLabelOf(currency);
   const money = (amount: Kurus): string => formatMoney(amount, currency);
   const denominations = denominationsFor(till);
+  const sales = till.sales ?? [];
   const expenses = byKind.find((row) => row.kind === "expense");
   const spent = expenses === undefined ? 0 : expenses.out - expenses.in;
   const openedAt = formatDateTime(
@@ -269,7 +289,10 @@ const TillCount = ({
       <FormGridItem span={6}>
         <TotalsList
           items={[
-            { term: t.till, description: account.name },
+            // A till called just "Kasa" would read "Kasa: Kasa".
+            ...(isNamed && account.name !== t.till
+              ? [{ term: t.till, description: account.name }]
+              : []),
             {
               term: t.opening,
               description: `${money(session.openingCount)} · ${openedAt}`,
@@ -287,6 +310,24 @@ const TillCount = ({
             { term: t.expected, description: money(expected), isTotal: true },
           ]}
         />
+        {sales.length > 0 && (
+          <div className="hd-treasury-detail">
+            <h3>{t.sales}</h3>
+            <TotalsList
+              items={[
+                ...sales.map(({ label, amount }) => ({
+                  term: label,
+                  description: money(amount),
+                })),
+                {
+                  term: t.salesTotal,
+                  description: money(sum(sales.map(({ amount }) => amount))),
+                  isTotal: true,
+                },
+              ]}
+            />
+          </div>
+        )}
       </FormGridItem>
       <FormGridItem span={6}>
         {denominations.length === 0 ? (
@@ -308,14 +349,17 @@ const TillCount = ({
             )}
           </Field>
         ) : (
-          <div role="group" aria-label={t.denominations}>
+          <div
+            role="group"
+            aria-label={t.denominations}
+            className="hd-treasury-detail"
+          >
+            <h3>{t.denominations}</h3>
             <div className="hd-treasury-count">
               {denominations.map((value) => (
                 <Field
                   key={value}
-                  label={fillText(t.denominationCount, {
-                    value: money(asKurus(value)),
-                  })}
+                  label={denominationText(value, currency, t.minorUnits)}
                 >
                   {(props) => (
                     <ScaledInput
@@ -426,7 +470,7 @@ const CashCloseWizard = ({
 
   const countStep = (till: OpenTill, index: number): WizardStep => ({
     id: `count-${till.accountId}`,
-    label: isSingle ? t.count : till.summary.account.name,
+    label: till.label ?? (isSingle ? t.count : till.summary.account.name),
     validate: async () => {
       // What stood in the way may be done by now: asked again before the first count passes.
       if (index === 0 && blockers.length > 0) {
@@ -444,6 +488,7 @@ const CashCloseWizard = ({
           till={till}
           entry={entryOf(till)}
           isMissing={isChecked}
+          isNamed={isSingle || till.label !== undefined}
           timeZone={timeZone}
           onChange={(part) => {
             change(till, part);

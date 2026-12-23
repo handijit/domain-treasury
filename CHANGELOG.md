@@ -6,6 +6,20 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-23
+
+### Added
+
+- `CashCloseTill.label`: what the till's step counts, when its account's name does not say it.
+- `CashCloseTill.sales`: how the day's sales were paid, summed under the day's money, also what never
+  reached the till (an institution's share, a sale on account).
+
+### Changed
+
+- `CashCloseWizard` names the notes and coins as people do, "200 TL", "50 kuruş", under one heading
+  "Adetler"; the text key `denominationCount` gave way to `minorUnits`.
+- The account's name is no longer said again under a step that is called by it, nor as "Kasa: Kasa".
+
 ## [3.10.0] - 2026-12-22
 
 ### Added
