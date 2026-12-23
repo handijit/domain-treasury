@@ -38,6 +38,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
+import { formatCashDifference } from "./cash-difference";
 import { Choice, TextInput } from "./fields";
 import { useTreasuryTexts } from "./provider";
 
@@ -186,18 +187,6 @@ const comparisonsOf = (till: OpenTill, entry: Entry): ClosingComparison[] =>
       ? []
       : [{ label, expected, reported: asKurus(reported) }];
   });
-
-/** A difference in words: "Fark yok", "Eksik 5,00 TL", "Fazla 5,00 TL". */
-const differenceText = (
-  difference: Kurus,
-  words: Words,
-  money: (amount: Kurus) => string
-): string => {
-  if (difference === 0) return words.noDifference;
-  return fillText(difference > 0 ? words.surplus : words.shortage, {
-    amount: money(asKurus(Math.abs(difference))),
-  });
-};
 
 /** Reads the day; a till whose day was never opened is opened first, at what it holds. */
 const readOpen = async (
@@ -514,8 +503,11 @@ const CashCloseWizard = ({
       tills.map((till) => {
         const entry = entryOf(till);
         const { account } = till.summary;
-        const money = (amount: Kurus): string =>
-          formatMoney(amount, account.currency);
+        const inWords = (difference: Kurus): string =>
+          formatCashDifference(difference, {
+            currency: account.currency,
+            texts: t,
+          });
         const suffix = isSingle ? "" : ` · ${account.name}`;
         const handoverTo = till.handoverTo ?? [];
         return (
@@ -523,7 +515,7 @@ const CashCloseWizard = ({
             <FormGridItem span={6}>
               <ReadOnlyValue
                 label={`${t.difference}${suffix}`}
-                value={differenceText(differenceOf(till, entry), t, money)}
+                value={inWords(differenceOf(till, entry))}
                 testId={`difference-${till.accountId}`}
               />
             </FormGridItem>
@@ -531,11 +523,7 @@ const CashCloseWizard = ({
               <FormGridItem key={label} span={6}>
                 <ReadOnlyValue
                   label={fillText(t.comparisonDifference, { label })}
-                  value={differenceText(
-                    countDifference(expected, reported),
-                    t,
-                    money
-                  )}
+                  value={inWords(countDifference(expected, reported))}
                 />
               </FormGridItem>
             ))}

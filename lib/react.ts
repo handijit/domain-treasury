@@ -12,6 +12,8 @@ export type {
   CashCloseTill,
   CashCloseWizardProps,
 } from "./react/cash-close-wizard";
+export { formatCashDifference } from "./react/cash-difference";
+export type { CashDifferenceOptions } from "./react/cash-difference";
 export { CashFlowScreen } from "./react/cash-flow-screen";
 export { ChequeEntryDialog } from "./react/cheque-entry-dialog";
 export type { ChequeEntryDialogProps } from "./react/cheque-entry-dialog";

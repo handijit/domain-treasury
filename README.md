@@ -235,6 +235,9 @@ const party = createPartyStore(data, {
 `CashFlowScreen`, `ChequesScreen`, `ChequeEntryDialog`, `ChequeMoveDialog`. Import
 `@handijitcom/domain-treasury/styles.css` after ui's and app-kit's.
 
+`formatCashDifference(difference, { currency?, texts? })` says a count's difference as the day end does ("Fark yok",
+"Eksik 5,00 TL", "Fazla 5,00 TL"), for a list of closed days.
+
 `CashCloseWizard` (Gün sonu), `ReverseMovementDialog`, `ExpenseDialog` and, when given one, `TransferDialog` take a narrow `port`
 instead of the client, so a program answers them from its own routes:
 

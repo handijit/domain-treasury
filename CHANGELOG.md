@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-23
+
+### Added
+
+- `formatCashDifference(difference, { currency?, texts? })` in `/react`: a count's difference in the day
+  end's own words ("Fark yok", "Eksik 5,00 TL", "Fazla 5,00 TL"), for a list of closed days.
+
 ## [3.11.1] - 2026-12-23
 
 ### Fixed

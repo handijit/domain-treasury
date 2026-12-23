@@ -93,6 +93,7 @@ const REACT_EXPORTS = [
   "TransferDialog",
   "TreasuryProvider",
   "TreasuryTextsProvider",
+  "formatCashDifference",
   "useTreasury",
   "useTreasuryTexts",
 ];
