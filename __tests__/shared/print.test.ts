@@ -193,6 +193,25 @@ describe("printed through @handijitcom/doc-template", () => {
     expect(html).toContain("Aidat");
     expect(html).toContain("Z raporu");
     expect(html).toContain("eksik");
+    // A shortage is said as one, never as negative money: the till's and the comparison's.
+    expect(html.match(/Eksik 5,00 TL/g)).toHaveLength(2);
+    expect(html).not.toMatch(/[-−]\s?5,00/);
+    // A closing kept before its data had the words prints its amounts.
+    const old = renderDocument(
+      treasuryTemplates().closing.source,
+      {
+        ...data,
+        differenceText: undefined,
+        comparisons: data.comparisons.map(({ label, expected, reported }) => ({
+          label,
+          expected,
+          reported,
+          difference: reported - expected,
+        })),
+      },
+      { title: "Kapanış", stylesheet: "" }
+    ).html;
+    expect(old).toContain("-5,00 TL");
     expect(html).toContain("ayse");
     // The shift by its opening day, never a piece of its id.
     expect(data.session).toBe("12.11.2026");
@@ -220,6 +239,7 @@ describe("printed through @handijitcom/doc-template", () => {
     expect(open).toMatchObject({
       counted: 15_500,
       difference: 0,
+      differenceText: "Fark yok",
       note: "",
       cashier: "",
       closedAt: null,

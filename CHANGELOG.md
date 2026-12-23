@@ -10,8 +10,15 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
-- `formatCashDifference(difference, { currency?, texts? })` in `/react`: a count's difference in the day
+- `formatCashDifference(difference, { currency?, texts? })`, also in `/react`: a count's difference in the day
   end's own words ("Fark yok", "Eksik 5,00 TL", "Fazla 5,00 TL"), for a list of closed days.
+
+- `sessionPrintData` gives the till's difference and each comparison's in those words (`differenceText`).
+
+### Changed
+
+- The closing reports print "Eksik 5,00 TL", never "-5,00 TL"; one kept before prints as it did. The
+  refusal that asks for the reason names the amount without a sign too.
 
 ## [3.11.1] - 2026-12-23
 

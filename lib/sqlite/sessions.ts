@@ -271,7 +271,10 @@ const createSessions = (
     const difference = countDifference(expected, counted as Kurus);
     const note = input.note?.trim() ?? "";
     if (difference !== 0 && note === "") {
-      const shown = context.money(difference, account.currency);
+      const shown = context.money(
+        asKurus(Math.abs(difference)),
+        account.currency
+      );
       fail(
         "NOTE_REQUIRED",
         { difference: shown },

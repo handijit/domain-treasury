@@ -3,6 +3,7 @@ import type { DocumentCompany } from "@handijitcom/document-theme";
 import { fillText } from "@handijitcom/app-kit";
 
 import type { ReceiptData, SessionSummary } from "../types/api";
+import { formatCashDifference } from "./cash-difference";
 import type { MovementKindDefinition } from "./constants";
 import { TREASURY_TEXTS } from "./texts";
 import type { TreasuryTexts } from "./texts";
@@ -80,12 +81,15 @@ type SessionPrintData = {
   expected: number;
   counted: number;
   difference: number;
+  /** The difference as it is printed: "Fark yok", "Eksik 5,00 TL", "Fazla 5,00 TL". */
+  differenceText: string;
   breakdown: { value: number; count: number; total: number }[];
   comparisons: {
     label: string;
     expected: number;
     reported: number;
     difference: number;
+    differenceText: string;
   }[];
   /** The host's own lines (open tickets, the cards' total), or empty. */
   lines: { label: string; amount: number }[];
@@ -213,6 +217,12 @@ const sessionPrintData = (
 ): SessionPrintData => {
   const { session, account } = summary;
   const counted = session.counted ?? summary.expected;
+  const difference = session.difference ?? counted - summary.expected;
+  const inWords = (amount: number): string =>
+    formatCashDifference(amount, {
+      currency: account.currency,
+      texts: texts.screens.cashClose,
+    });
   const kindLabel = (kind: string): string =>
     texts.movementKinds[kind] ??
     kinds.find((each) => each.id === kind)?.label ??
@@ -241,7 +251,8 @@ const sessionPrintData = (
     totalOut: summary.totalOut,
     expected: summary.expected,
     counted,
-    difference: session.difference ?? counted - summary.expected,
+    difference,
+    differenceText: inWords(difference),
     breakdown: session.breakdown.map((line) => ({
       value: line.value,
       count: line.count,
@@ -252,6 +263,7 @@ const sessionPrintData = (
       expected: line.expected,
       reported: line.reported,
       difference: line.reported - line.expected,
+      differenceText: inWords(line.reported - line.expected),
     })),
     lines: lines.map(({ label, amount }) => ({ label, amount })),
     note: session.note ?? "",
@@ -351,10 +363,11 @@ ${field(p.openingCount, "{{openingCount | money:currency}}")}
 <tr><td></td><td class="num">{{totalIn | amount:currency}}</td><td class="num">{{totalOut | amount:currency}}</td></tr>
 </tbody>
 </table>`;
+  // A closing kept before its data said the difference in words prints the amount as it did.
   const result = `<table class="hd-totals">
 <tr><td>${text(p.expected)}</td><td>{{expected | money:currency}}</td></tr>
 <tr><td>${text(p.counted)}</td><td>{{counted | money:currency}}</td></tr>
-<tr><td>${text(p.difference)}</td><td>{{difference | money:currency}}</td></tr>
+<tr><td>${text(p.difference)}</td><td>{{#if differenceText}}{{differenceText}}{{else}}{{difference | money:currency}}{{/if}}</td></tr>
 </table>`;
   const breakdown = `{{#if breakdown}}
 <table class="hd-table">
@@ -368,7 +381,7 @@ ${field(p.openingCount, "{{openingCount | money:currency}}")}
 <table class="hd-table">
 <thead><tr><th>${text(p.comparisons)}</th><th class="num">${text(p.comparisonExpected)}</th><th class="num">${text(p.comparisonReported)}</th><th class="num">${text(p.difference)}</th></tr></thead>
 <tbody>
-{{#each comparisons as line}}<tr><td>{{line.label}}</td><td class="num">{{line.expected | amount:currency}}</td><td class="num">{{line.reported | amount:currency}}</td><td class="num">{{line.difference | amount:currency}}</td></tr>{{/each}}
+{{#each comparisons as line}}<tr><td>{{line.label}}</td><td class="num">{{line.expected | amount:currency}}</td><td class="num">{{line.reported | amount:currency}}</td><td class="num">{{#if line.differenceText}}{{line.differenceText}}{{else}}{{line.difference | amount:currency}}{{/if}}</td></tr>{{/each}}
 </tbody>
 </table>
 {{/if}}`;

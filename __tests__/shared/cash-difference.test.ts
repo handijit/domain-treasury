@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { formatCashDifference } from "../../lib/react";
+import { formatCashDifference } from "../../lib/index";
 
 describe("a count's difference in words", () => {
   test("in lira and the day end's words when nothing is given", () => {

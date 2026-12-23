@@ -74,6 +74,8 @@ export type {
   TreasuryLayout,
 } from "./shared/print";
 export { ACCOUNT_FIELDS } from "./shared/record-fields";
+export { formatCashDifference } from "./shared/cash-difference";
+export type { CashDifferenceOptions } from "./shared/cash-difference";
 export { TREASURY_TEXTS } from "./shared/texts";
 export type { TreasuryTextOverrides, TreasuryTexts } from "./shared/texts";
 export {

@@ -410,7 +410,7 @@ describe("the day end wizard", () => {
       date: DAY,
     });
     click(t.cashClose.close);
-    expect(await screen.findByText(/beklenenden -5,00 TL farklı/)).toBeTruthy();
+    expect(await screen.findByText(/beklenenden 5,00 TL farklı/)).toBeTruthy();
     expect(await screen.findByText("Eksik 5,00 TL")).toBeTruthy();
     // Even when the day cannot be read again, the refusal is what is said.
     isBroken = true;

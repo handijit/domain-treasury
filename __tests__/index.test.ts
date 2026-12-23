@@ -63,6 +63,7 @@ const PURE_EXPORTS = [
   "validateMovementInput",
   "validateReceiptBookInput",
   "validateTransferInput",
+  "formatCashDifference",
 ];
 
 const SQLITE_EXPORTS = [

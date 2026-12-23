@@ -19,6 +19,7 @@ import {
   countDifference,
   countTotal,
   denominationsOf,
+  formatCashDifference,
 } from "@handijitcom/domain-treasury";
 import { currencyLabelOf, minorUnitOf } from "@handijitcom/tr-codes";
 import {
@@ -38,7 +39,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { formatCashDifference } from "./cash-difference";
 import { Choice, TextInput } from "./fields";
 import { useTreasuryTexts } from "./provider";
 

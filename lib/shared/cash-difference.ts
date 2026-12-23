@@ -1,7 +1,8 @@
 import { fillText, formatMoney } from "@handijitcom/app-kit";
 import { asKurus, BASE_CURRENCY } from "@handijitcom/decimal";
-import type { TreasuryTexts } from "@handijitcom/domain-treasury";
-import { TREASURY_TEXTS } from "@handijitcom/domain-treasury";
+
+import { TREASURY_TEXTS } from "./texts";
+import type { TreasuryTexts } from "./texts";
 
 type CashDifferenceOptions = {
   /** The till's currency; its minor unit is what the difference is in. Default `TRY`. */
