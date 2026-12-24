@@ -423,3 +423,49 @@ describe("deposits and guarantees", () => {
     ).toBe("DEPOSIT_NOT_FOUND");
   });
 });
+
+test("a cash deposit of a closed day is taken back on the day it is noticed", () => {
+  const { service, ali, balanceOf } = setup();
+  const till = service.createAccount({ kind: "cash", name: "Kasa" });
+  const session = service.openSession({
+    accountId: till.id,
+    date: "2026-11-12",
+  });
+  const { deposit, events } = service.receiveDeposit({
+    kind: "guarantee",
+    accountId: till.id,
+    amount: tl(5_000),
+    date: "2026-11-12",
+    partyAccountId: ali,
+  });
+  const owedBefore = balanceOf(ali);
+  const closed = service.closeSession({
+    sessionId: session.id,
+    date: "2026-11-12",
+    counted: tl(5_000),
+  });
+  const before = service.sessionSummary(session.id);
+
+  const undone = service.reverseDepositEvent(events[0]!.id, {
+    date: "2026-11-13",
+    reason: "yanlış kişi",
+  });
+  expect(undone.deposit).toMatchObject({ id: deposit.id, status: "cancelled" });
+  const back = service.getMovement(undone.events.at(-1)?.movementId as never);
+  expect(back).toMatchObject({
+    kind: "adjustment",
+    amount: tl(-5_000),
+    date: "2026-11-13",
+    description: "yanlış kişi",
+    reversalOf: null,
+  });
+  expect(back.sessionId).not.toBe(closed.id);
+  expect(service.getAccount(till.id).balance).toBe(0);
+  // The closed day keeps its figures; only the till's balance now has changed.
+  expect(service.sessionSummary(session.id)).toEqual({
+    ...before,
+    account: service.getAccount(till.id),
+  });
+  expect(owedBefore).toBe(tl(-5_000));
+  expect(balanceOf(ali)).toBe(0);
+});

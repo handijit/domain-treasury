@@ -599,10 +599,9 @@ const CashCloseWizard = ({
       await port.close(counts);
     } catch (cause) {
       const refusal = messageOf(cause, failed);
-      // The wizard that would say it is gone with its page.
-      if (!isOnScreen.current) toast.error(refusal);
       // Money may have moved since the day was read: the figures shown are the ones refused.
       await readAgain().catch(() => undefined);
+      // The wizard says it, in a notice when it is gone with its page.
       throw new Error(refusal, { cause });
     }
     const { print } = port;

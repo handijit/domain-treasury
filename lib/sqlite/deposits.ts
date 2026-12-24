@@ -30,6 +30,7 @@ import {
 
 import type { Context } from "./context";
 import { SOURCE } from "./context";
+import type { MoneyBack } from "./money-back";
 import type { PrintedNumber } from "./receipt-books";
 
 // Deposits and guarantees taken (depozito, teminat; membership engine G7, catalog §2.3): the
@@ -128,11 +129,7 @@ type DepositHelpers = {
     printedSeries: string | null;
     printedNo: number | null;
   };
-  reverseLegs: (
-    legs: readonly Movement[],
-    date: string,
-    reason: string | null
-  ) => Movement[];
+  moneyBack: MoneyBack;
   reasonOf: (reason: string | null | undefined) => string | null;
 };
 
@@ -589,11 +586,7 @@ const createDeposits = (
       const reversal =
         event.movement_id === null
           ? null
-          : (helpers.reverseLegs(
-              [context.movement(event.movement_id)],
-              date,
-              reason
-            )[0] as Movement);
+          : helpers.moneyBack(event.movement_id, date, reason);
       const after =
         undo === "cancelled"
           ? settle(deposit, 0, 0, "cancelled")

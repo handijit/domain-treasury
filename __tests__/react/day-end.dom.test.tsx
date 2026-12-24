@@ -131,7 +131,9 @@ describe("the day end wizard", () => {
         expect(said).toHaveBeenCalledTimes(1);
       });
       expect(said.mock.calls[0]?.[0]).toBe(
-        refusal?.message ?? t.cashClose.closed
+        refusal === undefined
+          ? t.cashClose.closed
+          : `Gün sonu: ${refusal.message}`
       );
       expect(onDone).not.toHaveBeenCalled();
     }

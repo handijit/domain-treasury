@@ -33,7 +33,6 @@ import type {
   FieldErrors,
   TreasuryAccountId,
   TreasuryApi,
-  Movement,
   MovementId,
   ReverseInput,
 } from "@handijitcom/domain-treasury";
@@ -50,6 +49,7 @@ import { BATCH_PREFIX } from "@handijitcom/domain-treasury";
 import type { Context } from "./context";
 import { SOURCE } from "./context";
 import { averageDueDate } from "./days";
+import type { MoneyBack } from "./money-back";
 import type {
   BatchRow,
   ChequeEventRow,
@@ -63,7 +63,6 @@ import {
   toChequeEvent,
   toEndorsement,
 } from "./rows";
-import { movementState } from "./undo";
 
 const clean = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? "";
@@ -86,18 +85,13 @@ const serialKeyOf = (item: {
 
 /** What the steps' taking back shares with the movements'. */
 type ChequeHelpers = {
-  reverseLegs: (
-    legs: readonly Movement[],
-    date: string,
-    reason: string | null
-  ) => Movement[];
+  moneyBack: MoneyBack;
   reasonOf: (reason: string | null | undefined) => string | null;
-  openTill: (accountId: TreasuryAccountId) => void;
 };
 
 const createCheques = (
   context: Context,
-  { openTill, reasonOf, reverseLegs }: ChequeHelpers
+  { moneyBack, reasonOf }: ChequeHelpers
 ): Pick<
   TreasuryApi,
   | "enterCheques"
@@ -657,37 +651,6 @@ const createCheques = (
       return { batch, cheques: updated };
     });
 
-  /** Money a step wrote, taken back: its counter-line, or an adjustment once its day is closed. */
-  const takeMoneyBack = (
-    id: MovementId,
-    date: string,
-    reason: string | null
-  ): void => {
-    const line = context.movement(id);
-    openTill(line.accountId);
-    if (!movementState(context, id).isDayClosed) {
-      reverseLegs([line], date, reason);
-      return;
-    }
-    context.insertMovement({
-      accountId: line.accountId,
-      kind: "adjustment",
-      amount: asKurus(-line.amount),
-      amountBase: asKurus(-line.amountBase),
-      date,
-      rate: line.rate,
-      rateDate: line.rateDate,
-      method: line.method,
-      partyAccountId: line.partyAccountId,
-      partyName: line.partyName,
-      documentRef: line.documentRef,
-      description: reason ?? line.description,
-      chequeId: line.chequeId,
-      documentRefType: SOURCE.movement,
-      documentRefId: line.id,
-    });
-  };
-
   /** The posting a step had reversed, written again. Its source is free: what named it is gone. */
   const postAgain = (original: PartyMovement, date: string): PartyMovementId =>
     context.ledger().post({
@@ -727,7 +690,7 @@ const createCheques = (
       const reason = reasonOf(input.reason);
       const eventId = newId<"treasury.cheque_event">();
       for (const movement of [last.movementId, last.feeMovementId])
-        if (movement !== null) takeMoneyBack(movement, date, reason);
+        if (movement !== null) moneyBack(movement, date, reason);
       const posting = {
         entry: row.entry_party_movement_id,
         endorse: row.endorse_party_movement_id,

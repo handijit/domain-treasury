@@ -21,6 +21,7 @@ import { createCredit } from "./credit";
 import { createDeposits } from "./deposits";
 import { createDimensions } from "./dimensions";
 import { createIntermediary } from "./intermediary";
+import { createMoneyBack } from "./money-back";
 import { createMovementList } from "./movement-list";
 import { createMovements } from "./movements";
 import { createPartyMerge } from "./party-merge";
@@ -100,6 +101,10 @@ const createTreasuryService = (
     reverseLegs: movements.reverseLegs,
     reasonOf: movements.reasonOf,
   };
+  const moneyBack = createMoneyBack(context, {
+    openTill: createTillOpener(context, sessions.openSession),
+    reverseLegs: movements.reverseLegs,
+  });
   const api: TreasuryApi = {
     ...createAccounts(context, movements.api),
     ...movements.api,
@@ -110,10 +115,7 @@ const createTreasuryService = (
       legsOf: movements.legsOf,
       reasonOf: movements.reasonOf,
     }),
-    ...createCheques(context, {
-      ...undo,
-      openTill: createTillOpener(context, sessions.openSession),
-    }),
+    ...createCheques(context, { moneyBack, reasonOf: movements.reasonOf }),
     ...sessions,
     ...createReports(context, () =>
       dimensions.api.listCategories({ includeInactive: true })
@@ -122,7 +124,11 @@ const createTreasuryService = (
     ...books.api,
     ...createCredit(context),
     ...createIntermediary(context, undo),
-    ...createDeposits(context, { ...undo, assertPrinted: books.assertPrinted }),
+    ...createDeposits(context, {
+      moneyBack,
+      reasonOf: movements.reasonOf,
+      assertPrinted: books.assertPrinted,
+    }),
   };
   return {
     ...api,

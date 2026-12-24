@@ -6,6 +6,16 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-24
+
+### Fixed
+
+- `reverseDepositEvent`: a cash deposit whose day was closed could not be taken back. It is taken back with a
+  correction on the day of the taking back, as receipts and cheques are; the closed day keeps its figures. A till
+  that works with days and is closed is opened first.
+- `CashCloseWizard`: a refusal after its page was left was said twice, by the package and by app-kit's `Wizard`. The
+  wizard alone says it; `@handijitcom/app-kit` 8.8 or newer is needed.
+
 ## [3.14.1] - 2026-12-24
 
 ### Fixed
