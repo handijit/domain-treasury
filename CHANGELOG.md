@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-24
+
+### Fixed
+
+- The day end's report names its totals: the last row of "Kasa hareketleri" says "Toplam", where its first cell
+  was empty.
+- The report no longer writes the till's name twice: it stays in its box and the letterhead has no subtitle, the
+  day being in a box too. Reports already kept print as they first did.
+
 ## [3.14.0] - 2026-12-24
 
 ### Added

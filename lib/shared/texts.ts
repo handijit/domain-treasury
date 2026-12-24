@@ -622,6 +622,7 @@ const TREASURY_TEXTS = {
     denomination: "Küpür",
     count: "Adet",
     lineTotal: "Tutar",
+    total: "Toplam",
     comparisons: "Karşılaştırma",
     comparisonExpected: "Programda",
     comparisonReported: "Bildirilen",

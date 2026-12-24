@@ -75,3 +75,63 @@ test("a receipt is kept as first printed and says it was refunded; a closed day'
   expect(again).toContain("İADE EDİLDİ · TD-2026-000001 · 12.11.2026");
   expect(print("cash-close", session.id)).toBe(report);
 });
+
+test("a report kept by an earlier version is printed as it was, the subtitle and the empty cell included", () => {
+  const { db, data, service, ali } = setup();
+  migrateDocTemplateSchema(db);
+  const store = createDocTemplateStore(data);
+  const till = service.accountFor({ method: "cash" });
+  service.recordReceipt({
+    accountId: till.id,
+    amount: tl(50),
+    date: "2026-11-12",
+    partyAccountId: ali,
+    method: "cash",
+  });
+  const session = service.currentSession(till.id)!;
+  service.closeSession({
+    sessionId: session.id,
+    date: "2026-11-12",
+    counted: tl(50),
+  });
+  const { closing } = treasuryTemplates();
+  // The program as it was (3.14.0), then the same file under this version.
+  const print = (isOld: boolean): string => {
+    const outputs = createOutputs({
+      data,
+      store,
+      company: () => ({ name: "Han Ticaret" }),
+      stylesheet: "",
+    });
+    outputs.register({
+      code: "cash-close",
+      layouts: {
+        A4: isOld
+          ? {
+              ...closing,
+              source: closing.source.replace("<td>Toplam</td>", "<td></td>"),
+            }
+          : closing,
+      },
+      data: (id, company) => {
+        const paper = sessionPrintData(
+          service.sessionSummary(id as SessionId),
+          { company }
+        );
+        return isOld
+          ? {
+              ...paper,
+              document: { ...paper.document, subtitle: paper.account },
+            }
+          : paper;
+      },
+      frozen: () => true,
+    });
+    outputs.install();
+    return outputs.render({ output: "cash-close", record: session.id }).html;
+  };
+  const first = print(true);
+  expect(first).toContain("<td></td>");
+  expect(first).toContain("hd-letterhead__subtitle");
+  expect(print(false)).toBe(first);
+});

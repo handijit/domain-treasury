@@ -190,6 +190,11 @@ describe("printed through @handijitcom/doc-template", () => {
       { id: "dues", label: "Aidat", sign: "in", manual: true, internal: false },
     ]);
     expect(html).toContain("GÜN SONU TUTANAĞI");
+    // The till is named once, in its box, and the last row of the movements says what it is.
+    expect(html.split(summary.account.name)).toHaveLength(2);
+    expect(html).not.toContain("hd-letterhead__subtitle");
+    expect(html).toContain("<tr><td>Toplam</td>");
+    expect(html).not.toContain("<td></td>");
     expect(html).toContain("Aidat");
     expect(html).toContain("Z raporu");
     expect(html).toContain("eksik");

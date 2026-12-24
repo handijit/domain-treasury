@@ -66,7 +66,7 @@ type ReceiptPrintData = {
 /** What a closing report's templates read (`sessionPrintData`). */
 type SessionPrintData = {
   company: PrintCompany;
-  document: { title: string; subtitle: string };
+  document: { title: string };
   account: string;
   currency: string;
   session: string;
@@ -232,8 +232,8 @@ const sessionPrintData = (
   return {
     company,
     document: {
+      // No subtitle: the till and its day stand in the boxes below.
       title: texts.print.closingTitle,
-      subtitle: account.name,
     },
     account: account.name,
     currency: account.currency,
@@ -366,7 +366,7 @@ ${field(p.openingCount, "{{openingCount | money:currency}}")}
 <thead><tr><th>${text(p.movements)}</th><th class="num">${text(p.in)}</th><th class="num">${text(p.out)}</th></tr></thead>
 <tbody>
 {{#each byKind as line}}<tr><td>{{line.label}}</td><td class="num">{{line.in | amount:currency}}</td><td class="num">{{line.out | amount:currency}}</td></tr>{{/each}}
-<tr><td></td><td class="num">{{totalIn | amount:currency}}</td><td class="num">{{totalOut | amount:currency}}</td></tr>
+<tr><td>${text(p.total)}</td><td class="num">{{totalIn | amount:currency}}</td><td class="num">{{totalOut | amount:currency}}</td></tr>
 </tbody>
 </table>`;
   // A closing kept before its data said the difference in words prints the amount as it did.
