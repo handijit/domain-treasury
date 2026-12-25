@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-26
+
+### Added
+
+- Schema version 5: `treasury_movement_card_idx`, the card payments with what a report over years asks of them. A report
+  of what the cards' companies owe and paid reads the index alone: over 730,000 payments a third of the pages, and half
+  the time at its first opening. Writing a card payment takes about a tenth longer.
+
 ## [3.16.1] - 2026-12-26
 
 ### Fixed

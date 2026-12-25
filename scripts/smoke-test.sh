@@ -76,7 +76,7 @@ const { asTreasuryClient } = require("@handijitcom/domain-treasury/testing");
 
 if (validateAccountInput({ kind: "cash", name: "" }, TREASURY_TEXTS).name !== TREASURY_TEXTS.validation.required)
   throw new Error("CJS: the pure entry is broken");
-if (TREASURY_SCHEMA_VERSION !== 4 || typeof asTreasuryClient !== "function")
+if (TREASURY_SCHEMA_VERSION !== 5 || typeof asTreasuryClient !== "function")
   throw new Error("CJS: the sqlite or testing entry is broken");
 const html = renderToStaticMarkup(createElement(AppKitProvider, null,
   createElement(TreasuryProvider, { client: {} }, createElement(AccountsScreen))));

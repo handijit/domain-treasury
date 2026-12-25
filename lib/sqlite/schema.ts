@@ -455,12 +455,24 @@ ALTER TABLE treasury_session ADD COLUMN closed_totals TEXT
   CHECK (closed_totals IS NULL OR json_valid(closed_totals));
 `;
 
+/**
+ * Version 5: the card payments with all a report over years asks of them (what waits, what was paid
+ * out, what was taken back), so that it reads this index alone and not every wide line. The columns
+ * are those of `countedMovementSql` and of the day's order; leaving one out sends SQLite to the lines.
+ */
+const CARD_INDEX_SQL = `
+CREATE INDEX treasury_movement_card_idx ON treasury_movement (account_id, date, id, amount, amount_base,
+  settlement_id, kind, reversed_by, reversal_of, document_ref_type, document_ref_id)
+  WHERE method = 'card';
+`;
+
 /** The steps, in order; one that was released never changes, the next one is added after it. */
 const TREASURY_SCHEMA_STEPS: readonly ModuleStep[] = Object.freeze([
   TREASURY_SCHEMA_SQL,
   STATEMENT_LINE_INDEX_SQL,
   CHEQUE_STEP_SQL,
   REMOVAL_SQL,
+  CARD_INDEX_SQL,
 ]);
 
 /** The version this package's service expects. */
