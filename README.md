@@ -168,9 +168,19 @@ flow (`findTransition`, `nextStatuses`, `commonNextStatuses`), the cash count (`
 …), the refusals (`TreasuryError`, `treasuryError`, `isTreasuryError`, `TREASURY_REFUSAL_CODES`),
 the texts (`TREASURY_TEXTS`), the printed layouts (`treasuryTemplates`, `receiptPrintData`,
 `receiptLiveData`, `sessionPrintData`), the day's money for
-`@handijitcom/report` (`cashDayReport`, whose `kinds` adds a program's own movements, `collectedTodayTile`), the account record's fields
+`@handijitcom/report` (`cashDayReport`, whose `kinds` adds a program's own movements, `collectedTodayTile`), the lines a report
+counts (`countedMovementSql`, `takesBackSql`), the account record's fields
 (`ACCOUNT_FIELDS`) and the IPC bridge (`createTreasuryClient`, `createTreasuryDispatcher`,
 `TREASURY_API_METHODS`, `TREASURY_WRITE_METHODS`).
+
+Every total follows one rule, and a report over `treasury_movement` takes it as SQL: money taken back on a
+later day came in on its own day and went out on the day it was taken back; a pair of the same day and
+account falls. An account's counted lines add up to its balance at the end of every day.
+
+```ts
+const source = `SELECT m.date, m.amount FROM treasury_movement m
+  WHERE m.deleted_at IS NULL AND ${countedMovementSql("m")}`;
+```
 
 ### Service (`@handijitcom/domain-treasury/sqlite`)
 

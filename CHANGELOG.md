@@ -6,6 +6,27 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-25
+
+### Added
+
+- `countedMovementSql(alias?, within?)`: the movements that count, for a report's own SQL over `treasury_movement`. The
+  package's totals and the programs' reports share it. `takesBackSql(alias?)` is the id of the line a movement takes back.
+
+### Changed
+
+- Money taken back on a later day is seen on both days: it stays on its own day and goes out on the day it was taken
+  back, for receipts, expenses, transfers, a program's own kinds, cheques and deposits alike. Only a pair of the same day
+  and the same account falls, both lines together. `cashDayReport` and `collectedTodayTile` left both out until now;
+  the in and out of `statement`, `cashFlow`, `daySummary` and `sessionSummary` counted both also on one day. Balances
+  are as they were, and `statement` still lists every line.
+- `cashDayReport` shows the correction of a closed day's cheque or of a program's own kind (a tip) too.
+
+### Fixed
+
+- `incomeExpense`: a closed day's expense taken back without a category was counted as income, and a deposit's or a
+  cheque's correction as money earned or spent. A correction counts as the line it corrects.
+
 ## [3.15.0] - 2026-12-24
 
 ### Fixed

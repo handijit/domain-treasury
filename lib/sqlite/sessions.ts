@@ -15,8 +15,11 @@ import type {
   SessionQuery,
   SessionSummary,
 } from "@handijitcom/domain-treasury";
-import { countDifference, countTotal } from "@handijitcom/domain-treasury";
-
+import {
+  countDifference,
+  countedMovementSql,
+  countTotal,
+} from "@handijitcom/domain-treasury";
 import type { Context } from "./context";
 import { byKind as byKindOrder, byMethod as byMethodOrder } from "./order";
 import type { SessionRow } from "./rows";
@@ -145,7 +148,7 @@ const createSessions = (
          SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS total_in,
          SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) AS total_out,
          COUNT(*) AS count
-       FROM treasury_movement WHERE session_id = ?
+       FROM treasury_movement m WHERE session_id = ? AND ${countedMovementSql("m", "session")}
        GROUP BY kind, COALESCE(method_detail, method) ORDER BY kind, 2`,
       sessionId
     );

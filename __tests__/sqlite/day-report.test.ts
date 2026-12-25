@@ -11,6 +11,7 @@ import {
 import { setup, tl } from "../support/treasury";
 
 const DAY = "2026-11-12";
+const NEXT = "2026-11-13";
 
 /** A day with a receipt, a kapora, one taken back at once and one refunded the next day. */
 const world = () => {
@@ -87,15 +88,22 @@ describe("the day's money for @handijitcom/report", () => {
       [TREASURY_TEXTS.methods.card, tl(60), 1],
       [TREASURY_TEXTS.methods.payment_link, tl(7), 1],
     ]);
-    service.takeBack(refunded.id);
-    const single = rowsOf(db, definition, {
-      filters: { ...period, method: "cash", account: "ali" },
-      grouping: null,
+    service.takeBack(refunded.id, { date: NEXT });
+    const single = (day: string) =>
+      rowsOf(db, definition, {
+        filters: {
+          period: { from: day, to: day },
+          method: "cash",
+          account: "ali",
+        },
+        grouping: null,
+      });
+    // The day it came in keeps it; the day it was given back shows it going out.
+    expect(single(DAY).total).toBe(tl(170));
+    expect(single(NEXT)).toMatchObject({
+      total: tl(-30),
+      rows: [{ kind_label: "İade", amount: tl(-30) }],
     });
-    expect(single.total).toBe(tl(140));
-    expect(single.rows).toContainEqual(
-      expect.objectContaining({ kind_label: "İade", amount: tl(-30) })
-    );
   });
 
   test("the program's words, quotes and all; an unnamed kind keeps its id", () => {
@@ -118,7 +126,18 @@ describe("the day's money for @handijitcom/report", () => {
     );
   });
 
-  test("the tile counts the kapora and leaves out what was taken back", () => {
+  test("a closed day's receipt given back on that very day falls with its refund", () => {
+    const { db, service, refunded } = world();
+    service.takeBack(refunded.id);
+    const { rows, total } = rowsOf(db, cashDayReport({ id: "x" }), {
+      grouping: null,
+      filters: { period: { from: DAY, to: DAY }, method: "cash" },
+    });
+    expect(total).toBe(tl(140));
+    expect(rows).toHaveLength(2);
+  });
+
+  test("the tile counts the kapora, less what was taken back that day", () => {
     const { db, service, refunded } = world();
     const tile = defineDashboardTile(
       collectedTodayTile({ id: "billing.collected", link: "cash-close" })
@@ -133,9 +152,9 @@ describe("the day's money for @handijitcom/report", () => {
       return db.prepare(sql).get(...params)?.["amount"];
     };
     expect(amountOf(DAY)).toBe(tl(237));
-    service.takeBack(refunded.id);
-    expect(amountOf(DAY)).toBe(tl(207));
-    expect(amountOf("2026-11-13")).toBe(0);
+    service.takeBack(refunded.id, { date: NEXT });
+    expect(amountOf(DAY)).toBe(tl(237));
+    expect(amountOf(NEXT)).toBe(tl(-30));
     expect(
       collectedTodayTile({ id: "y", title: "Kasa", restricted: "money" })
     ).toMatchObject({ title: "Kasa", restricted: "money" });

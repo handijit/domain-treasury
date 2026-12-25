@@ -27,7 +27,12 @@ import type {
   Statement,
   StatementQuery,
 } from "@handijitcom/domain-treasury";
-import { NUMBERED_KINDS, OPEN_RECEIVED } from "@handijitcom/domain-treasury";
+import {
+  countedMovementSql,
+  NUMBERED_KINDS,
+  OPEN_RECEIVED,
+  takesBackSql,
+} from "@handijitcom/domain-treasury";
 
 import { nextPeriod, periodStart, rollToWorkingDay } from "./days";
 import { sortAccounts } from "./accounts";
@@ -105,8 +110,8 @@ const createReports = (
     const filter = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
     const ranged = `WITH ranged AS (
         SELECT *, ? + SUM(amount) OVER (ORDER BY date, created_at, id ROWS UNBOUNDED PRECEDING)
-          AS running
-        FROM treasury_movement WHERE account_id = ? AND date >= ? AND date <= ?
+          AS running, ${countedMovementSql()} AS counted
+        FROM treasury_movement m WHERE account_id = ? AND date >= ? AND date <= ?
       )`;
     const rangeParams: SqlValue[] = [opening, account.id, from, to];
     const summary = context.get<{
@@ -115,8 +120,8 @@ const createReports = (
       total_out: number | null;
     }>(
       `${ranged} SELECT COUNT(*) AS total,
-         SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS total_in,
-         SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) AS total_out
+         SUM(CASE WHEN counted AND amount > 0 THEN amount ELSE 0 END) AS total_in,
+         SUM(CASE WHEN counted AND amount < 0 THEN -amount ELSE 0 END) AS total_out
        FROM ranged ${filter}`,
       ...rangeParams,
       ...params
@@ -230,6 +235,7 @@ const createReports = (
       `SELECT m.date, m.amount_base FROM treasury_movement m
        JOIN treasury_account a ON a.id = m.account_id
        WHERE ${ACCOUNT_KIND_SQL} IN (${kindList}) AND m.date >= ? AND m.date <= ? AND m.kind <> 'opening'
+         AND ${countedMovementSql()}
          AND NOT (m.kind IN (${internalList}) AND EXISTS (
            SELECT 1 FROM treasury_movement o JOIN treasury_account oa ON oa.id = o.account_id
            WHERE o.group_id = m.group_id AND o.id <> m.id
@@ -498,7 +504,8 @@ const createReports = (
     // Neither list is ever empty: the module's own kinds hold both.
     const marks = (ids: readonly string[]): string =>
       ids.map(() => "?").join(", ");
-    // A reversal counts the way its original went: a cancelled expense takes the expense down.
+    // What takes a line back counts as that line did: a cancelled expense takes the expense down,
+    // and a cheque's or a deposit's correction earns nothing.
     const sums = context.all<{
       category_id: CategoryId | null;
       month: string;
@@ -508,10 +515,10 @@ const createReports = (
       `SELECT m.category_id, substr(m.date, 1, 7) AS month,
          CASE WHEN COALESCE(o.amount_base, m.amount_base) > 0 THEN 'income' ELSE 'expense' END AS way,
          SUM(m.amount_base) AS total
-       FROM treasury_movement m LEFT JOIN treasury_movement o ON o.id = m.reversal_of
+       FROM treasury_movement m LEFT JOIN treasury_movement o ON o.id = ${takesBackSql()}
        WHERE m.date >= ? AND m.date <= ? AND m.amount_base <> 0
-         AND (m.kind IN (${marks(pnl)})
-           OR (m.category_id IS NOT NULL AND m.kind NOT IN (${marks(internal)})))
+         AND (COALESCE(o.kind, m.kind) IN (${marks(pnl)})
+           OR (m.category_id IS NOT NULL AND COALESCE(o.kind, m.kind) NOT IN (${marks(internal)})))
        GROUP BY m.category_id, month, way`,
       query.from,
       query.to,
@@ -607,7 +614,7 @@ const createReports = (
          SUM(CASE WHEN m.amount_base < 0 THEN -m.amount_base ELSE 0 END) AS out_base
        FROM treasury_movement m
        JOIN treasury_account a ON a.id = m.account_id AND a.deleted_at IS NULL
-       WHERE m.date = ?${only}
+       WHERE m.date = ? AND ${countedMovementSql()}${only}
        GROUP BY m.account_id, 4 ORDER BY a.name, m.account_id, ${methodRankSql("method")}`,
       query.date,
       ...(ids ?? [])

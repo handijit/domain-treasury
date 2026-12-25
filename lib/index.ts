@@ -54,6 +54,7 @@ export type {
   TreasuryErrorCode,
   TreasuryRefusal,
 } from "./shared/errors";
+export { countedMovementSql, takesBackSql } from "./shared/counted-sql";
 export { cashDayReport, collectedTodayTile } from "./shared/day-report";
 export type {
   CashDayReportOptions,

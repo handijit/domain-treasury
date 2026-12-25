@@ -1,6 +1,7 @@
 import type { DashboardTile, ReportDefinition } from "@handijitcom/report";
 
-import { PAYMENT_METHODS, TREASURY_RECORD_TYPES } from "./constants";
+import { PAYMENT_METHODS } from "./constants";
+import { countedMovementSql, takesBackSql } from "./counted-sql";
 import { TREASURY_TEXTS } from "./texts";
 import type { TreasuryTexts } from "./texts";
 
@@ -55,13 +56,18 @@ const labelSql = (
     .map(([value, label]) => `WHEN ${quoted(value)} THEN ${quoted(label)}`)
     .join(" ")} ELSE ${column} END`;
 
-/** The refunds that take a receipt back after its day closed (`takeBack`). */
-const RECEIPT_REFUND = `m.kind = 'refund' AND m.document_ref_type = '${TREASURY_RECORD_TYPES.movement}'`;
+/** The movements of these kinds, with the refunds and corrections that took one of them back. */
+const ofKinds = (kinds: readonly string[]): string => {
+  const list = kinds.map(quoted).join(", ");
+  return `(m.kind IN (${list}) OR EXISTS (SELECT 1 FROM treasury_movement first
+          WHERE first.id = ${takesBackSql()} AND first.kind IN (${list})))`;
+};
 
 /**
  * "Gün sonu kasa özeti" for `@handijitcom/report`: the collections, down payments and collected
- * cheques of the days asked about, by payment method, with the refunds that took a receipt of a
- * closed day back as amounts below zero. It opens on today, grouped by day and method.
+ * cheques of the days asked about, by payment method. One taken back on a later day stays on its own
+ * and is below zero on the day it was taken back (`countedMovementSql`). It opens on today, grouped
+ * by day and method.
  */
 const cashDayReport = ({
   id,
@@ -77,7 +83,7 @@ const cashDayReport = ({
     (value) => [value, texts.methods[value]] as const
   );
   const kinds = [
-    ...[...REPORT_KINDS, "refund"].map((id) => ({ id })),
+    ...[...REPORT_KINDS, "refund", "adjustment"].map((id) => ({ id })),
     ...extraKinds,
   ].map(
     ({ id: kind, label }: { id: string; label?: string }) =>
@@ -98,8 +104,8 @@ const cashDayReport = ({
         m.amount AS amount, m.currency AS currency, 1 AS count
       FROM treasury_movement m JOIN treasury_account acc ON acc.id = m.account_id
       LEFT JOIN party_account pa ON pa.id = m.party_account_id
-      WHERE m.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reversal_of IS NULL
-        AND (m.kind IN (${counted.map(quoted).join(", ")}) OR (${RECEIPT_REFUND}))`,
+      WHERE m.deleted_at IS NULL AND ${countedMovementSql()}
+        AND ${ofKinds(counted)}`,
     rowKey: "id",
     columns: [
       { key: "day", label: t.day, kind: "date", sort: true, width: 12 },
@@ -155,7 +161,7 @@ const cashDayReport = ({
 
 /**
  * "Bugünkü tahsilat" for a dashboard of `@handijitcom/report`: today's collections and down
- * payments (kapora) in kuruş of TRY, without the ones taken back.
+ * payments (kapora) in kuruş of TRY, less what was taken back today, of today or of an earlier day.
  */
 const collectedTodayTile = ({
   id,
@@ -170,11 +176,8 @@ const collectedTodayTile = ({
   kind: "value",
   source: (values) => ({
     sql: `SELECT COALESCE(SUM(m.amount_base), 0) AS amount FROM treasury_movement m
-      WHERE m.deleted_at IS NULL AND m.kind IN ('collection', 'down_payment')
-        AND m.reversed_by IS NULL AND m.reversal_of IS NULL AND m.date = ?
-        AND NOT EXISTS (SELECT 1 FROM treasury_movement r
-          WHERE r.kind = 'refund' AND r.document_ref_type = '${TREASURY_RECORD_TYPES.movement}'
-            AND r.document_ref_id = m.id)`,
+      WHERE m.deleted_at IS NULL AND m.date = ?
+        AND ${ofKinds(["collection", "down_payment"])}`,
     params: [values["today"] as string],
   }),
   columns: [{ key: "amount", label: texts.dayReport.amount, kind: "money" }],
