@@ -190,6 +190,41 @@ describe("what was taken back", () => {
   });
 });
 
+/** The rule in its plain words, asked of every line: what the package's faster text must equal. */
+const plainRule = (within: "account" | "session"): string => {
+  const link = (row: string): string =>
+    `(${row}.document_ref_type = 'treasury.movement' AND ${row}.kind IN ('refund', 'adjustment'))`;
+  return `NOT EXISTS (SELECT 1 FROM treasury_movement twin
+    WHERE (twin.id = m.reversed_by OR twin.id = m.reversal_of
+        OR (${link("m")} AND m.reversal_of IS NULL AND twin.id = m.document_ref_id)
+        OR (${link("twin")} AND twin.document_ref_id = m.id))
+      AND twin.account_id = m.account_id AND twin.date = m.date
+      AND twin.amount = -m.amount AND twin.amount_base = -m.amount_base
+      ${within === "session" ? "AND twin.session_id IS m.session_id" : ""})`;
+};
+
+test("the counted lines are found by their indexes, never by reading the table for each", () => {
+  const { db } = world();
+  for (const within of ["account", "session"] as const) {
+    const plan = db
+      .prepare(
+        `EXPLAIN QUERY PLAN SELECT m.id FROM treasury_movement m
+         WHERE m.account_id = ? AND ${countedMovementSql("m", within)}`
+      )
+      .all("a")
+      .map((row) => String((row as { detail: string }).detail));
+    expect(plan.filter((step) => /^SCAN/u.test(step))).toEqual([]);
+    expect(plan.filter((step) => /^SEARCH twin/u.test(step))).toEqual([
+      expect.stringContaining("(id=?)"),
+      expect.stringContaining("treasury_movement_document_idx"),
+    ]);
+  }
+  // An ordinary line is counted before its twin is looked for.
+  expect(countedMovementSql("m")).toMatch(
+    /^\(\(m\.reversed_by IS NULL AND m\.reversal_of IS NULL AND m\.document_ref_id IS NULL\s+OR NOT EXISTS/u
+  );
+});
+
 /** Numbers that come out the same in every run (mulberry32). */
 const randomOf = (seed: number) => {
   let state = seed;
@@ -275,6 +310,19 @@ test.each([1, 2, 3, 4])(
       closeTill(date);
     }
     expect(takenBack).toBeGreaterThan(8);
+
+    for (const within of ["account", "session"] as const) {
+      const ids = (rule: string) =>
+        db
+          .prepare(
+            `SELECT m.id AS id FROM treasury_movement m WHERE ${rule} ORDER BY m.id`
+          )
+          .all();
+      const plain = ids(plainRule(within));
+      expect(plain.length).toBeGreaterThan(0);
+      expect(plain.length).toBeLessThan(ids("1 = 1").length);
+      expect(ids(countedMovementSql("m", within))).toEqual(plain);
+    }
 
     const counted = db.prepare(
       `SELECT COALESCE(SUM(m.amount), 0) AS net,

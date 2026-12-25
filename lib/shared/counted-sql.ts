@@ -19,7 +19,8 @@ const takesBackSql = (m = "m"): string =>
  * later day is seen on both: it came in on its own day and went out on the day it was taken back.
  * Only a pair of one day and one account falls, both lines together, so an account's counted lines
  * always add up to its balance at the end of every day. `within: "session"` is a shift's own sum:
- * there a pair falls only when both its lines are the shift's.
+ * there a pair falls only when both its lines are the shift's. Nearly no line is part of a pair, so
+ * the line says so itself before its twin is looked for: a report asks this of every line of years.
  */
 const countedMovementSql = (
   m = "m",
@@ -29,8 +30,9 @@ const countedMovementSql = (
       AND twin.amount = -${m}.amount AND twin.amount_base = -${m}.amount_base${
         within === "session" ? ` AND twin.session_id IS ${m}.session_id` : ""
       }`;
-  return `(NOT EXISTS (SELECT 1 FROM treasury_movement twin
-      WHERE twin.id IN (${m}.reversed_by, ${takesBackSql(m)}) AND ${falls})
+  return `((${m}.reversed_by IS NULL AND ${m}.reversal_of IS NULL AND ${m}.document_ref_id IS NULL
+      OR NOT EXISTS (SELECT 1 FROM treasury_movement twin
+        WHERE twin.id IN (${m}.reversed_by, ${takesBackSql(m)}) AND ${falls}))
     AND NOT EXISTS (SELECT 1 FROM treasury_movement twin
       WHERE twin.document_ref_id = ${m}.id AND ${correctionSql("twin")} AND ${falls}))`;
 };

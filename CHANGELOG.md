@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.16.1] - 2026-12-26
+
+### Fixed
+
+- `countedMovementSql`: a line that takes nothing back and was not reversed no longer looks for its twin by id. A report
+  over a year of 730,000 card payments took half as long again with the look-up. What counts is as it was.
+
 ## [3.16.0] - 2026-12-25
 
 ### Added
