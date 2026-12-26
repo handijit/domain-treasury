@@ -139,7 +139,8 @@ party.ledger.balance(ali).balance; // -50000: the customer has 500,00 TL with us
   difference needs a note and becomes a `count_difference` line; the counted cash may be handed
   over to another account (`handover`) by a transfer after the close. No movement is written
   before a closed day. `closeSessions` closes several tills in one transaction: every count first,
-  then the handovers. A foreign or gold till's difference is valued at its last movement's rate, or
+  then the handovers. Given the `expected` the person counting was shown, a close is refused
+  (`SESSION_CHANGED`) when the till no longer holds it. A foreign or gold till's difference is valued at its last movement's rate, or
   at the `rate` given.
 - **Taking back** (`takeBack`): a movement of an open day by its counter-lines; a receipt or a down
   payment of a closed day (or a card receipt already paid out to the bank) by a numbered refund
@@ -261,23 +262,31 @@ instead of the client, so a program answers them from its own routes:
 ```tsx
 <CashCloseWizard
   port={{
-    // Each till's `sessionSummary`, how it is counted ("total" or "denominations"), what the
-    // devices should report (Z raporu, cards) and where its cash may be handed over to.
+    // `tillsToCount()`, and for each till how it is counted ("total", or "denominations" beside
+    // it), what the devices should report (Z raporu, cards), where its cash may be handed over to.
     read: () => api.dayEnd(),
-    open: (accountIds) => api.openDays(accountIds),
-    close: (counts) => api.closeDays(counts), // `closeSessions`, with today's date
+    open: (accountIds) => api.openDays(accountIds), // `openSession` for each, on the button's press
+    close: (counts) => api.closeDays(counts), // `closeSessions`, with today's date and `expected`
     print: (sessionIds) => api.printDays(sessionIds),
   }}
-  extraSteps={[tablesStep]} // the program's own steps before the finish
+  extraSteps={[tablesStep]} // the program's own sections after the counts, before the reasons
   onDone={close}
 />
 ```
 
-The tills to count come from `treasury.dayTills()`: every active till that no record owns, each with
-its day open, the one `accountFor` gives cash to first. `currency` keeps to one currency's, `date`
-opens them on a business day.
+It is one screen: the tills one under another, each count with its difference as it is typed, the
+program's sections, a reason only where something differs, and one button. Opening it writes nothing.
+The button reads the day again: a figure that moved meanwhile is shown and the close waits for a
+second look; `blockers` (an open ticket, a courier's cash) hold it until they are done.
 
-`blockers` of the day (an open ticket, a courier's cash) hold the close until they are done.
+The tills come from `treasury.tillsToCount()`: every active till that no record owns, the one
+`accountFor` gives cash to first, with its `account` and its open day's `summary` (null while the day
+is not open); `currency` keeps to one currency's. `treasury.dayTills()` gives the same tills with
+their days opened, on the business day `date`.
+
+Each till is a group named by its `label`, or else its account's name. With more than one till the
+name follows every field's own: "Sayılan tutar (TL) · Merkez kasa", "Fark nedeni · Merkez kasa", the
+button and the group of the notes "Adetler · Merkez kasa".
 
 Money is taken with app-kit's own `CollectDialog` and `PaymentLines`; the service finds the account
 of the way they answer:
@@ -364,7 +373,7 @@ A refusal is a `TreasuryError` (data's `ServiceError`) with an ORTAK §10 `code`
 
 ## Bundle size
 
-Gzip, unminified ESM: about 21.4 kB pure, 50.0 kB `sqlite`, 19.5 kB `react`, 0.5 kB `testing`,
+Gzip, unminified ESM: about 23.2 kB pure, 55.8 kB `sqlite`, 22.3 kB `react`, 0.5 kB `testing`,
 0.7 kB stylesheet (`npm run size` holds each to a budget).
 
 ## Contributing

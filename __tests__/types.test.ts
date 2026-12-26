@@ -34,6 +34,7 @@ import type {
   AccountRecord,
   DayTill,
   DayTillsInput,
+  TillToCount,
   RemovePartyMoneyInput,
   TreasuryService,
 } from "../lib/sqlite";
@@ -52,6 +53,9 @@ describe("type surface", () => {
           input: Omit<AccountForInput, "accountId">
         ) => Account | null;
         dayTills: (input?: DayTillsInput) => DayTill[];
+        tillsToCount: (
+          input?: Pick<DayTillsInput, "currency">
+        ) => TillToCount[];
         movePartyAccount: (
           fromId: PartyAccountId,
           toId: PartyAccountId,

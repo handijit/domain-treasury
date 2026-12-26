@@ -6,10 +6,16 @@ import type {
 } from "@handijitcom/domain-treasury";
 import type { DataContext } from "@handijitcom/data/sqlite";
 
-import type { AccountForInput, DayTill, DayTillsInput } from "./account-for";
+import type {
+  AccountForInput,
+  DayTill,
+  DayTillsInput,
+  TillToCount,
+} from "./account-for";
 import {
   createAccountFor,
   createDayTills,
+  createTillsToCount,
   createDefaultAccount,
 } from "./account-for";
 import { createAccounts } from "./accounts";
@@ -57,6 +63,11 @@ type TreasuryService = TreasuryApi & {
    * one `accountFor` gives cash to first.
    */
   dayTills: (input?: DayTillsInput) => DayTill[];
+  /**
+   * The same tills for the day end's screen: nothing is opened or added, so a till whose day is not
+   * open has no `summary`, and a file without a till has no row.
+   */
+  tillsToCount: (input?: Pick<DayTillsInput, "currency">) => TillToCount[];
   /**
    * Moves everything of one party account to another, for domain-party's `onAccountMerge`.
    * Answers how many rows moved per `table.column`.
@@ -136,6 +147,7 @@ const createTreasuryService = (
     accountFor: createAccountFor(context, api),
     defaultAccount: createDefaultAccount(api),
     dayTills: createDayTills(context, api),
+    tillsToCount: createTillsToCount(api),
     movePartyAccount: createPartyMerge(context),
     removePartyMoney: createPartyMoneyRemoval(context, api),
   };

@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 
 import { AppKitProvider, ReadOnlyProvider } from "@handijitcom/app-kit/react";
 import { toast } from "@handijitcom/ui";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { MockInstance } from "vitest";
@@ -20,14 +26,18 @@ import {
   TransferDialog,
   TreasuryTextsProvider,
 } from "../../lib/react";
-import type { CashClosePort, CashCloseTill } from "../../lib/react";
+import type {
+  CashCloseCount,
+  CashClosePort,
+  CashCloseTill,
+} from "../../lib/react";
 import { violationsInBothThemes } from "../support/dom";
 import { choose, click, screenWorld, type } from "../support/screens";
 import { rate, tl } from "../support/treasury";
 
 const t = TREASURY_TEXTS.screens;
 const DAY = "2026-11-12";
-const NEXT = /^İleri/;
+const COUNTED = /^Sayılan tutar/;
 
 /** Drawn without a `TreasuryProvider`: these talk to their port alone. */
 const show = (ui: ReactElement) =>
@@ -51,12 +61,18 @@ const portOf = (
     tills: await Promise.all(
       tills.map(async ({ id, ...till }) => {
         const session = await client.currentSession(id);
-        return {
-          ...till,
-          accountId: id,
-          summary:
-            session === null ? null : await client.sessionSummary(session.id),
-        };
+        return session === null
+          ? {
+              ...till,
+              accountId: id,
+              summary: null,
+              account: await client.getAccount(id),
+            }
+          : {
+              ...till,
+              accountId: id,
+              summary: await client.sessionSummary(session.id),
+            };
       })
     ),
   }),
@@ -83,13 +99,17 @@ const portOf = (
   ...extra,
 });
 
+/** The box of a till or of a till's notes, by its name. */
+const group = (name: string) => within(screen.getByRole("group", { name }));
+const gapOf = (id: string) => screen.getByTestId(`difference-${id}`);
+
 let success: MockInstance<typeof toast.success>;
 
 beforeEach(() => {
   success = vi.spyOn(toast, "success");
 });
 
-describe("the day end wizard", () => {
+describe("the day end on one screen", () => {
   test.each([
     ["closed", undefined],
     ["refused", new Error("Kasa az önce kapatıldı.")],
@@ -118,8 +138,6 @@ describe("the day end wizard", () => {
       fireEvent.change(await screen.findByLabelText(/^Sayılan tutar \(TL\)/), {
         target: { value: "1000,00" },
       });
-      click(NEXT);
-      await screen.findByText(t.cashClose.note);
       click(t.cashClose.close);
       await waitFor(() => {
         expect(close).toHaveBeenCalled();
@@ -157,35 +175,42 @@ describe("the day end wizard", () => {
     expect(screen.getByText("800,00 TL")).toBeTruthy();
   });
 
-  test("one till, one total: opened first, the count and the reason asked for, closed, its report offered", async () => {
+  test("one till: nothing is written on opening, the difference is seen at once, its reason is asked for, one press closes", async () => {
     const world = screenWorld();
     const print = vi.fn();
     const onDone = vi.fn();
+    const base = portOf(world, [{ id: world.till.id }], { print });
+    const close = vi.fn(base.close);
     show(
       <CashCloseWizard
-        port={portOf(world, [{ id: world.till.id }], { print })}
+        port={{ ...base, close }}
         onDone={onDone}
         timeZone="Europe/Istanbul"
       />
     );
-    const counted = await screen.findByLabelText(/^Sayılan tutar \(TL\)/);
-    expect(screen.getByText("Merkez kasa")).toBeTruthy();
-    expect(screen.getByText(/^1\.000,00 TL · /)).toBeTruthy();
-    expect(screen.queryByText(t.cashClose.expenses)).toBeNull();
-    click(NEXT);
+    await screen.findByLabelText(/^Sayılan tutar \(TL\)/);
+    expect(screen.getByRole("group", { name: "Merkez kasa" })).toBeTruthy();
+    expect(screen.getByText("1.000,00 TL")).toBeTruthy();
+    expect(world.service.listSessions().total).toBe(0);
+    expect(gapOf(world.till.id).textContent).toBe("Fark–");
+    click(t.cashClose.close);
     expect(
       await screen.findAllByText(t.cashClose.countMissing)
     ).not.toHaveLength(0);
-    fireEvent.change(counted, { target: { value: "990,00" } });
+    type(COUNTED, "1000,00");
+    expect(gapOf(world.till.id).textContent).toContain(
+      t.cashClose.noDifference
+    );
+    expect(screen.queryByLabelText(/^Fark nedeni/)).toBeNull();
+    type(COUNTED, "990,00");
+    expect(gapOf(world.till.id).textContent).toContain("Eksik 10,00 TL");
     expect(await violationsInBothThemes()).toEqual([]);
-    click(NEXT);
-    expect(await screen.findByText("Eksik 10,00 TL")).toBeTruthy();
     click(t.cashClose.close);
     expect(
       await screen.findAllByText(t.cashClose.noteMissing)
     ).not.toHaveLength(0);
+    expect(world.service.listSessions().total).toBe(0);
     type(/^Fark nedeni/, " para üstü ");
-    expect(await violationsInBothThemes()).toEqual([]);
     click(t.cashClose.close);
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledTimes(1);
@@ -202,9 +227,38 @@ describe("the day end wizard", () => {
     expect(message).toBe(t.cashClose.closed);
     options?.action?.onClick();
     expect(print).toHaveBeenCalledWith([session!.id]);
+    // Pressed again before the program has moved on: no second day, no second record.
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: t.cashClose.close })
+          .getAttribute("aria-busy")
+      ).not.toBe("true");
+    });
+    click(t.cashClose.close);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(world.service.listSessions().total).toBe(1);
   });
 
-  test("notes and coins, the Z report and the cards against the program, the host's lines, the cash handed over", async () => {
+  test("two presses at once write one close", async () => {
+    const world = screenWorld();
+    const base = portOf(world, [{ id: world.till.id }]);
+    const close = vi.fn(base.close);
+    const onDone = vi.fn();
+    show(<CashCloseWizard port={{ ...base, close }} onDone={onDone} />);
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "1000");
+    click(t.cashClose.close);
+    click(/Kasayı kapat/);
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(world.service.listSessions().total).toBe(1);
+  });
+
+  test("notes and coins when wanted, the Z report and the cards against the program, the host's lines, the cash handed over", async () => {
     const world = screenWorld();
     const office = world.service.createAccount({ kind: "cash", name: "Ofis" });
     world.service.openSession({ accountId: world.till.id, date: DAY });
@@ -233,28 +287,36 @@ describe("the day end wizard", () => {
       />
     );
     expect(await screen.findByText(t.cashClose.expenses)).toBeTruthy();
+    expect(screen.getByText(/^1\.000,00 TL · /)).toBeTruthy();
     expect(screen.getByText("Dağıtılan bahşiş")).toBeTruthy();
     expect(screen.queryByText(t.cashClose.sales)).toBeNull();
-    expect(
-      screen.getByRole("heading", { name: t.cashClose.denominations })
-    ).toBeTruthy();
+    expect(screen.queryByLabelText("1 TL")).toBeNull();
+    click(t.cashClose.denominations);
     for (const coin of ["1 TL", "50 kuruş", "1 kuruş"])
       expect(screen.getByLabelText(coin)).toBeTruthy();
-    click(NEXT);
-    expect(await screen.findByText(t.cashClose.countMissing)).toBeTruthy();
+    // The pieces make the total; a total typed over them takes their place.
+    const counted = screen.getByLabelText<HTMLInputElement>(COUNTED);
     type(/^200 TL/, "4");
     type(/^100 TL/, "2");
-    expect(screen.getByText("1.000,00 TL")).toBeTruthy();
+    expect(counted.value).toBe("1.000,00");
+    type(COUNTED, "900");
+    expect(screen.getByLabelText<HTMLInputElement>(/^200 TL/).value).toBe("");
+    type(/^200 TL/, "4");
+    type(/^200 TL/, "");
+    expect(counted.value).toBe("");
+    type(/^200 TL/, "4");
+    type(/^100 TL/, "2");
+    expect(gapOf(world.till.id).textContent).toContain("Fazla 50,00 TL");
+    expect(screen.getByText("Programda 300,00 TL")).toBeTruthy();
     type(/^Z raporu/, "310,00");
-    click(NEXT);
-    // The difference of the count, then the Z report's; the card total was left blank.
-    expect(await screen.findByText("Fazla 50,00 TL")).toBeTruthy();
-    expect(screen.getByText("Z raporu farkı")).toBeTruthy();
-    expect(screen.getByText("Fazla 10,00 TL")).toBeTruthy();
-    expect(screen.queryByText("Kart toplamı farkı")).toBeNull();
+    expect(
+      screen.getByText("Programda 300,00 TL · Z raporu farkı: Fazla 10,00 TL")
+    ).toBeTruthy();
+    expect(screen.getByText("Programda 200,00 TL")).toBeTruthy();
     type(/^Fark nedeni/, "bozuk");
     await choose(/^Sayılan parayı teslim et/, t.cashClose.keepInTill);
     await choose(/^Sayılan parayı teslim et/, "Ofis");
+    expect(await violationsInBothThemes()).toEqual([]);
     click(t.cashClose.close);
     await waitFor(() => {
       expect(onDone).toHaveBeenCalled();
@@ -273,7 +335,38 @@ describe("the day end wizard", () => {
     expect(success.mock.calls[0]?.[1]).toBeUndefined();
   });
 
-  test("how the sales were paid adds up to them; a step says what is counted, a till called Kasa is not named twice", async () => {
+  test("a device's difference may be explained; a reason typed for a count put right is not written", async () => {
+    const world = screenWorld();
+    const base = portOf(world, [
+      {
+        id: world.till.id,
+        comparisons: [{ label: "Kart", expected: tl(200) }],
+      },
+    ]);
+    const close = vi.fn(() => Promise.reject(new Error("Kapanmadı.")));
+    show(<CashCloseWizard port={{ ...base, close }} onDone={vi.fn()} />);
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "900");
+    type(/^Fark nedeni/, "yanlış sayım");
+    type(COUNTED, "1000");
+    expect(screen.queryByLabelText(/^Fark nedeni/)).toBeNull();
+    click(t.cashClose.close);
+    expect(await screen.findByText(/Kapanmadı/)).toBeTruthy();
+    expect(close).toHaveBeenLastCalledWith([
+      expect.objectContaining({ note: null, expected: tl(1_000) }),
+    ]);
+    type(/^Kart/, "190");
+    type(/^Fark nedeni/, "");
+    click(t.cashClose.close);
+    await waitFor(() => {
+      expect(close).toHaveBeenCalledTimes(2);
+    });
+    expect(close).toHaveBeenLastCalledWith([
+      expect.objectContaining({ note: null }),
+    ]);
+  });
+
+  test("how the sales were paid adds up to them; a till called Kasa is not named twice", async () => {
     const world = screenWorld();
     const till = world.service.createAccount({
       kind: "cash",
@@ -295,7 +388,10 @@ describe("the day end wizard", () => {
         onDone={vi.fn()}
       />
     );
-    expect(await screen.findByText(t.cashClose.salesTotal)).toBeTruthy();
+    await screen.findByRole("group", { name: "Nakit (TL)" });
+    click("Günün hareketi · Nakit (TL)");
+    click("Adetler · Döviz kasa");
+    expect(screen.getByText(t.cashClose.salesTotal)).toBeTruthy();
     expect(screen.getByText("405,00 TL")).toBeTruthy();
     // The day's money and how it was paid are blocks of one column, a whole rhythm apart: the
     // column gives the gap, the heading under it none of its own.
@@ -312,17 +408,13 @@ describe("the day end wizard", () => {
     );
     expect(getComputedStyle(heading).marginTop).toBe("0px");
     sheet.remove();
-    expect(screen.getAllByText("Nakit (TL)").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Nakit (TL)" })).toBeTruthy();
     expect(screen.queryByText(t.cashClose.till)).toBeNull();
-    type(/^Sayılan tutar \(TL\)/, "0");
-    click(NEXT);
-    expect(await screen.findByLabelText("100 USD")).toBeTruthy();
-    expect(screen.getByLabelText("25 sent")).toBeTruthy();
-    // The step is called by the account's own name.
-    expect(screen.queryByText(t.cashClose.till)).toBeNull();
+    expect(group("Döviz kasa").getByLabelText("100 USD")).toBeTruthy();
+    expect(group("Döviz kasa").getByLabelText("25 sent")).toBeTruthy();
   });
 
-  test("lira, dollars and gold: a step each in its own unit, the program's own step, one close", async () => {
+  test("lira, dollars and gold one under another, the program's own section before the reasons, one close", async () => {
     const world = screenWorld();
     const gold = world.service.createAccount({
       kind: "cash",
@@ -332,6 +424,7 @@ describe("the day end wizard", () => {
       openingRate: rate(4_000),
     });
     const onDone = vi.fn();
+    let problem: string | null = "Sarrafiyeyi sayın.";
     show(
       <CashCloseWizard
         port={portOf(world, [
@@ -342,28 +435,46 @@ describe("the day end wizard", () => {
         ])}
         extraSteps={[
           {
-            id: "stock",
-            label: "Ürün sayımı",
+            id: "gold",
+            label: "Sarrafiye ve hurda",
+            description: "Vitrindekiler de sayılır.",
+            validate: () => problem,
             render: () => <p>14 ayar: 12 adet</p>,
           },
+          { id: "other", label: "Diğer", render: () => null },
         ]}
         onDone={onDone}
       />
     );
-    const steps = [
-      [/^Sayılan tutar \(TL\)/, "1000"],
-      [/^Sayılan tutar \(USD\)/, "100"],
-      [/^Sayılan tutar \(g has\)/, "12,340"],
-    ] as const;
-    for (const [label, value] of steps) {
-      await screen.findByLabelText(label);
-      type(label, value);
-      click(NEXT);
-    }
-    expect(await screen.findByText("14 ayar: 12 adet")).toBeTruthy();
-    click(NEXT);
-    expect(await screen.findByText(/^Eksik 0,005/)).toBeTruthy();
+    await screen.findByLabelText(/^Sayılan tutar \(TL\) · Merkez kasa/);
+    expect(screen.queryByText(t.cashClose.denominations)).toBeNull();
+    // The day's money is asked for: a till that was never opened has only what it should hold.
+    click("Günün hareketi · Merkez kasa");
+    expect(
+      group("Merkez kasa").getAllByText(t.cashClose.expected)
+    ).toHaveLength(2);
+    expect(screen.queryByText(t.cashClose.opening)).toBeNull();
+    click("Günün hareketi · Merkez kasa");
+    expect(
+      group("Merkez kasa").getAllByText(t.cashClose.expected)
+    ).toHaveLength(1);
+    type(/^Sayılan tutar \(TL\) · Merkez kasa/, "1000");
+    type(/^Sayılan tutar \(USD\) · Döviz kasa/, "100");
+    type(/^Sayılan tutar \(g has\) · Has kasası/, "12,340");
+    expect(gapOf(gold.id).textContent).toMatch(/Eksik 0,005/);
     expect(screen.getAllByText(t.cashClose.noDifference)).toHaveLength(2);
+    const section = screen.getByRole("region", { name: "Sarrafiye ve hurda" });
+    expect(section.textContent).toContain("Vitrindekiler de sayılır.");
+    const reason = screen.getByLabelText(/^Fark nedeni · Has kasası/);
+    const follows = (one: Element, other: Element) =>
+      one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(follows(gapOf(gold.id), section)).toBeTruthy();
+    expect(follows(section, reason)).toBeTruthy();
+    expect(await violationsInBothThemes()).toEqual([]);
+    click(t.cashClose.close);
+    expect(await screen.findByText("Sarrafiyeyi sayın.")).toBeTruthy();
+    expect(world.service.listSessions().total).toBe(0);
+    problem = null;
     type(/^Fark nedeni · Has kasası/, "tartı");
     click(t.cashClose.close);
     await waitFor(() => {
@@ -373,9 +484,60 @@ describe("the day end wizard", () => {
     expect(world.service.getAccount(gold.id).balance).toBe(12_340);
   });
 
-  test("what stands in the way is shown with its button and asked again before the count passes", async () => {
+  test("two tills of one currency: each its own notes, difference and reason", async () => {
+    const world = screenWorld();
+    const second = world.service.createAccount({
+      kind: "cash",
+      name: "Şube kasası",
+      openingBalance: tl(500),
+    });
+    const onDone = vi.fn();
+    show(
+      <CashCloseWizard
+        port={portOf(world, [
+          { id: world.till.id, count: "denominations" },
+          { id: second.id, count: "denominations" },
+        ])}
+        onDone={onDone}
+      />
+    );
+    await screen.findByRole("group", { name: "Şube kasası" });
+    click("Adetler · Merkez kasa");
+    click("Adetler · Şube kasası");
+    fireEvent.change(group("Adetler · Merkez kasa").getByLabelText("200 TL"), {
+      target: { value: "4" },
+    });
+    fireEvent.change(group("Adetler · Şube kasası").getByLabelText("200 TL"), {
+      target: { value: "3" },
+    });
+    expect(gapOf(world.till.id).textContent).toContain("Eksik 200,00 TL");
+    expect(gapOf(second.id).textContent).toContain("Fazla 100,00 TL");
+    expect(screen.queryByText(t.cashClose.noDifference)).toBeNull();
+    type(/^Fark nedeni · Merkez kasa/, "eksik");
+    click(t.cashClose.close);
+    expect(
+      await screen.findAllByText(t.cashClose.noteMissing)
+    ).not.toHaveLength(0);
+    type(/^Fark nedeni · Şube kasası/, "fazla");
+    click(t.cashClose.close);
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(
+      world.service
+        .listSessions()
+        .rows.map(({ note, difference }) => [note, difference])
+        .sort()
+    ).toEqual([
+      ["eksik", tl(-200)],
+      ["fazla", tl(100)],
+    ]);
+  });
+
+  test("what stands in the way is shown with its button and asked again before the close", async () => {
     const world = screenWorld();
     const onOpen = vi.fn();
+    const onDone = vi.fn();
     const base = portOf(world, [{ id: world.till.id }]);
     let blockers = [
       {
@@ -390,58 +552,129 @@ describe("the day end wizard", () => {
           ...base,
           read: async () => ({ ...(await base.read()), blockers }),
         }}
-        onDone={vi.fn()}
+        onDone={onDone}
       />
     );
     expect(await screen.findByText(t.cashClose.blockers)).toBeTruthy();
     click("Adisyonları aç");
     expect(onOpen).toHaveBeenCalledTimes(1);
-    type(/^Sayılan tutar/, "1000");
-    click(NEXT);
+    type(COUNTED, "1000");
+    click(t.cashClose.close);
     await waitFor(() => {
       expect(screen.getAllByText("2 açık adisyon var.")).toHaveLength(2);
     });
+    expect(world.service.listSessions().total).toBe(0);
     blockers = [];
-    click(NEXT);
-    expect(await screen.findByText(t.cashClose.noDifference)).toBeTruthy();
+    click(t.cashClose.close);
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
   });
 
-  test("a refused close says why and shows the day as it is now", async () => {
+  test("money that moved during the count stops the close and shows the new figure", async () => {
     const world = screenWorld();
-    const base = portOf(world, [{ id: world.till.id }]);
-    let isBroken = false;
-    const read = vi.fn(() =>
-      isBroken ? Promise.reject(new Error("fetch failed")) : base.read()
-    );
-    show(<CashCloseWizard port={{ ...base, read }} onDone={vi.fn()} />);
-    type(
-      await screen
-        .findByLabelText(/^Sayılan tutar/)
-        .then(() => /^Sayılan tutar/),
-      "1000"
-    );
-    click(NEXT);
-    expect(await screen.findByText(t.cashClose.noDifference)).toBeTruthy();
-    // Money comes in on another screen meanwhile.
-    world.service.recordMovement({
-      accountId: world.till.id,
-      kind: "income",
-      amount: tl(5),
+    const { id } = world.till;
+    const { id: first } = world.service.openSession({
+      accountId: id,
       date: DAY,
     });
+    const income = (amount: number) =>
+      world.service.recordMovement({
+        accountId: id,
+        kind: "income",
+        amount: tl(amount),
+        date: DAY,
+      });
+    const onDone = vi.fn();
+    show(<CashCloseWizard port={portOf(world, [{ id }])} onDone={onDone} />);
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "1000");
+    income(5);
     click(t.cashClose.close);
-    expect(await screen.findByText(/beklenenden 5,00 TL farklı/)).toBeTruthy();
-    expect(await screen.findByText("Eksik 5,00 TL")).toBeTruthy();
-    // Even when the day cannot be read again, the refusal is what is said.
-    isBroken = true;
-    type(/^Fark nedeni/, "x");
+    expect(await screen.findByText(t.cashClose.changed)).toBeTruthy();
+    expect(gapOf(id).textContent).toContain("Eksik 5,00 TL");
+    expect(world.service.listSessions().rows[0]?.status).toBe("open");
+    // Another screen closes the day: what was counted for it is not taken for the next one.
     world.service.closeSession({
-      sessionId: world.service.currentSession(world.till.id)!.id,
+      sessionId: first,
       date: DAY,
       counted: tl(1_005),
     });
+    type(COUNTED, "1005");
     click(t.cashClose.close);
-    expect(await screen.findByText(/zaten yapılmış/)).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>(COUNTED).value).toBe("");
+    });
+    expect(screen.getByText(t.cashClose.changed)).toBeTruthy();
+    expect(world.service.listSessions().total).toBe(1);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  test("money that moves while the day is opened or closed is not closed over", async () => {
+    const world = screenWorld();
+    const { id } = world.till;
+    const base = portOf(world, [{ id }]);
+    const income = () =>
+      world.service.recordMovement({
+        accountId: id,
+        kind: "income",
+        amount: tl(5),
+        date: DAY,
+      });
+    const open = vi.fn(async (ids: string[]) => {
+      await base.open(ids);
+      income();
+    });
+    const close = vi.fn(async (counts: CashCloseCount[]) => {
+      if (close.mock.calls.length === 1) income();
+      await base.close(counts);
+    });
+    let isBroken = false;
+    const read = () =>
+      isBroken ? Promise.reject(new Error("fetch failed")) : base.read();
+    const onDone = vi.fn();
+    show(<CashCloseWizard port={{ read, open, close }} onDone={onDone} />);
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "1000");
+    click(t.cashClose.close);
+    expect(await screen.findByText(t.cashClose.changed)).toBeTruthy();
+    expect(close).not.toHaveBeenCalled();
+    type(COUNTED, "1005");
+    click(t.cashClose.close);
+    // Refused by the service itself, in the transaction that closes.
+    expect(
+      await screen.findByText(/kasada 1\.010,00 TL olması gerekiyor/)
+    ).toBeTruthy();
+    expect(gapOf(id).textContent).toContain("Eksik 5,00 TL");
+    // Even when the day cannot be read again, the refusal is what is said.
+    type(COUNTED, "1010");
+    close.mockImplementationOnce(() => {
+      isBroken = true;
+      return Promise.reject(new Error("Kapanmadı."));
+    });
+    click(t.cashClose.close);
+    expect(await screen.findByText(/Kapanmadı/)).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  test("a program that does not give a closed till's account has its day opened with the screen", async () => {
+    const world = screenWorld();
+    const base = portOf(world, [{ id: world.till.id }]);
+    const read = async () => {
+      const { tills } = await base.read();
+      return { tills: tills.map((till) => ({ ...till, account: undefined })) };
+    };
+    const { unmount } = show(
+      <CashCloseWizard
+        port={{ ...base, read, open: () => Promise.resolve() }}
+        onDone={vi.fn()}
+      />
+    );
+    expect(await screen.findByText(t.cashClose.notOpened)).toBeTruthy();
+    unmount();
+    show(<CashCloseWizard port={{ ...base, read }} onDone={vi.fn()} />);
+    expect(await screen.findByLabelText(COUNTED)).toBeTruthy();
+    expect(world.service.listSessions().total).toBe(1);
   });
 
   test("a day that cannot be read is tried again; no till, or one that stays closed, is said", async () => {
@@ -455,7 +688,7 @@ describe("the day end wizard", () => {
     );
     expect(await screen.findByText(t.common.failed)).toBeTruthy();
     click(/^(Yeniden|Tekrar) dene/);
-    expect(await screen.findByLabelText(/^Sayılan tutar/)).toBeTruthy();
+    expect(await screen.findByLabelText(COUNTED)).toBeTruthy();
     unmount();
     const none = show(
       <CashCloseWizard port={portOf(world, [])} onDone={vi.fn()} />
@@ -464,12 +697,13 @@ describe("the day end wizard", () => {
     none.unmount();
     show(
       <CashCloseWizard
-        port={portOf(world, [{ id: world.usd.id }], {
-          open: () => Promise.resolve(),
-        })}
+        port={{ ...base, open: () => Promise.resolve() }}
         onDone={vi.fn()}
       />
     );
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "1000");
+    click(t.cashClose.close);
     expect(await screen.findByText(t.cashClose.notOpened)).toBeTruthy();
   });
 });

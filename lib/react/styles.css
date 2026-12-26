@@ -13,13 +13,40 @@
   min-width: 0;
 }
 
-/* A till's step: what stands in the way above the count, and how the sales were paid under the
-   day's money, one rhythm apart. */
+/* The day end's blocks, one rhythm apart: what stands in the way, the tills, the reasons. */
 .hd-treasury-step {
   display: flex;
   flex-direction: column;
   gap: var(--hd-space-4);
   min-width: 0;
+}
+
+/* One of several tills: its name, what it should hold, the count and the difference in a row. */
+.hd-treasury-till {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+  min-width: 0;
+  padding-bottom: var(--hd-space-2);
+  border-bottom: 1px solid var(--hd-border);
+}
+
+.hd-treasury-till h3 {
+  margin: 0;
+  font-size: var(--hd-type-small-size);
+  font-weight: var(--hd-font-weight-semibold);
+}
+
+.hd-treasury-till__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--hd-space-3);
+}
+
+.hd-treasury-till__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-2);
 }
 
 .hd-treasury-form__row {

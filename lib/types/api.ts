@@ -399,6 +399,8 @@ type CloseSessionInput = {
   breakdown?: readonly DenominationCount[];
   /** The count when it is not broken down. Ignored when `breakdown` is given. */
   counted?: Kurus;
+  /** What the person counting was shown; the close is refused when the till no longer holds it. */
+  expected?: Kurus;
   comparisons?: readonly ClosingComparison[];
   /** Required when the count differs from the expected. */
   note?: string | null;

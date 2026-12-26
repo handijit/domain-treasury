@@ -85,10 +85,25 @@ describe("cash sessions", () => {
         service.openSession({ accountId: till.id, date: "2026-11-12" })
       ).details["reason"]
     ).toBe("SESSION_OPEN");
+    // Counted against what the till held before the last entry: nothing is closed.
+    expect(
+      errorOf(() =>
+        service.closeSession({
+          sessionId: session.id,
+          date: "2026-11-12",
+          counted: tl(160),
+          expected: tl(160),
+        })
+      )
+    ).toMatchObject({
+      code: "CONFLICT",
+      details: { reason: "SESSION_CHANGED" },
+    });
     // A count by denomination: 150 TL against 155 expected.
     const closed = service.closeSession({
       sessionId: session.id,
       date: "2026-11-12",
+      expected: tl(155),
       breakdown: [
         { value: tl(100), count: 1 },
         { value: tl(50), count: 1 },

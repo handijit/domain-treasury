@@ -10,6 +10,7 @@ export type {
   AccountMethod,
   DayTill,
   DayTillsInput,
+  TillToCount,
 } from "./sqlite/account-for";
 export type { TreasuryServiceOptions } from "./sqlite/context";
 export {

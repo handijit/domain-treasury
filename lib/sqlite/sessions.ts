@@ -288,6 +288,10 @@ const createSessions = (
     const expected = asKurus(
       row.opening_count + totalIn - totalOut - row.removed_before
     );
+    if (input.expected !== undefined && input.expected !== expected)
+      fail("SESSION_CHANGED", {
+        expected: context.money(expected, account.currency),
+      });
     const difference = countDifference(expected, counted as Kurus);
     const note = input.note?.trim() ?? "";
     if (difference !== 0 && note === "") {

@@ -147,6 +147,8 @@ const TREASURY_TEXTS = {
     SESSION_NOT_FOUND:
       "Kasa günü bulunamadı. Listeyi yenileyip yeniden deneyin.",
     SESSION_NOT_OPEN: "Bu kasanın gün sonu zaten yapılmış.",
+    SESSION_CHANGED:
+      "Siz sayarken kasaya hareket girildi; kasada {expected} olması gerekiyor. Sayımı denetleyip yeniden kapatın.",
     OPENING_NOTE_REQUIRED:
       "Kasada {balance} olması gerekiyor, {count} saydınız. Kasayı açmak için farkın nedenini yazın.",
     NOTE_REQUIRED:
@@ -461,6 +463,7 @@ const TREASURY_TEXTS = {
       count: "Sayım",
       counted: "Sayılan tutar",
       denominations: "Adetler",
+      details: "Günün hareketi",
       minorUnits: {
         TRY: "kuruş",
         USD: "sent",
@@ -489,6 +492,8 @@ const TREASURY_TEXTS = {
       noteMissing: "Farkın nedenini yazın.",
       noTill: "Önce bir kasa hesabı ekleyin.",
       notOpened: "Kasa açılamadı. Yeniden deneyin.",
+      changed:
+        "Siz sayarken kasada değişiklik oldu. Yeni tutarlara bakıp yeniden kapatın.",
     },
     takeBack: {
       title: "Hareketi geri al",

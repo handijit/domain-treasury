@@ -159,6 +159,21 @@ describe("dayTills", () => {
     expect(service.accountFor({ method: "cash" }).id).toBe(front.id);
     const running = service.currentSession(front.id);
 
+    // The screen's reading: the same tills in the same order, and no day opened by it.
+    const read = service.tillsToCount();
+    expect(
+      read.map(({ accountId, summary }) => [accountId, summary?.session.id])
+    ).toEqual([
+      [front.id, running?.id],
+      [back.id, undefined],
+      [dollar.id, undefined],
+    ]);
+    expect(read[1]).toMatchObject({
+      account: { balance: tl(40) },
+      summary: null,
+    });
+    expect(service.listSessions().total).toBe(1);
+
     const tills = service.dayTills();
     expect(tills.map(({ account }) => account.id)).toEqual([
       front.id,
@@ -186,6 +201,7 @@ describe("dayTills", () => {
   test("keeps to one currency and opens on the business day it is told; a file without a till gets one", () => {
     const { service } = setup();
     service.createAccount({ kind: "cash", name: "Dolar", currency: "USD" });
+    expect(service.tillsToCount({ currency: "TRY" })).toEqual([]);
     const tills = service.dayTills({ currency: "TRY", date: "2026-11-11" });
     expect(tills).toHaveLength(1);
     expect(tills[0]).toMatchObject({

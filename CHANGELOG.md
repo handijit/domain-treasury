@@ -6,6 +6,25 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-26
+
+### Added
+
+- `tillsToCount({ currency? })`: the tills of `dayTills` for the day end's screen, read without opening a day.
+- `CashCloseTill.account`: with it a till whose day is not open is shown at what it holds, and is opened by the button that
+  closes it.
+- `expected` in `CloseSessionInput` and in the counts `CashCloseWizard` gives: `closeSessions` refuses the close
+  (`SESSION_CHANGED`) when the till holds something else by then.
+
+### Changed
+
+- `CashCloseWizard` is one screen instead of steps. The tills stand one under another, the difference is seen as the count is
+  typed, a reason is asked for only where something differs, and one button closes the day. The notes and coins open beside
+  the total when wanted; `extraSteps` are sections between the counts and the reasons. With several tills each field's name
+  carries its till's.
+- The button reads the day again before it writes: money that moved during the count is shown, and the close waits. A second
+  press writes nothing. A reason typed for a count that was then put right is not kept.
+
 ## [3.17.0] - 2026-12-26
 
 ### Added

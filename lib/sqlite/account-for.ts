@@ -3,6 +3,7 @@ import type {
   Account,
   AccountKind,
   CashSession,
+  SessionSummary,
   TreasuryAccountId,
   TreasuryApi,
 } from "@handijitcom/domain-treasury";
@@ -31,6 +32,13 @@ type DayTillsInput = {
 
 /** A till to be counted, with its open day. */
 type DayTill = { account: Account; session: CashSession };
+
+/** A till as the day end's screen reads it (`CashCloseTill`): `summary` is null while its day is not open. */
+type TillToCount = {
+  accountId: TreasuryAccountId;
+  account: Account;
+  summary: SessionSummary | null;
+};
 
 /**
  * By age, never by name: money that names no account keeps going to the same one whatever an
@@ -119,6 +127,40 @@ const createAccountFor =
       return account;
     });
 
+/** Every till a day end counts: the lira's, or the asked currency's, before the others. */
+const tillsOf = (
+  api: Pick<TreasuryApi, "listAccounts">,
+  currency: string | undefined
+): { first: string; own: Account[]; others: Account[] } => {
+  const first = currency ?? BASE_CURRENCY;
+  const tills = ownAccounts(api, "cash");
+  return {
+    first,
+    own: tills.filter((each) => each.currency === first),
+    others:
+      currency === undefined
+        ? tills.filter((each) => each.currency !== first)
+        : [],
+  };
+};
+
+/** The tills of `dayTills` in its order, read without opening a day or adding a till. */
+const createTillsToCount =
+  (
+    api: Pick<TreasuryApi, "listAccounts" | "currentSession" | "sessionSummary">
+  ) =>
+  ({ currency }: Pick<DayTillsInput, "currency"> = {}): TillToCount[] => {
+    const { own, others } = tillsOf(api, currency);
+    return [...own, ...others].map((account) => {
+      const session = api.currentSession(account.id);
+      return {
+        accountId: account.id,
+        account,
+        summary: session === null ? null : api.sessionSummary(session.id),
+      };
+    });
+  };
+
 /**
  * The tills a day end counts: every active one that no record owns, each with its day open (at
  * what it holds when it was not), so none is left out of the count. The first is the one
@@ -135,13 +177,7 @@ const createDayTills =
   ) =>
   ({ date, currency }: DayTillsInput = {}): DayTill[] =>
     context.tx(() => {
-      const first = currency ?? BASE_CURRENCY;
-      const tills = ownAccounts(api, "cash");
-      const own = tills.filter((each) => each.currency === first);
-      const others =
-        currency === undefined
-          ? tills.filter((each) => each.currency !== first)
-          : [];
+      const { first, own, others } = tillsOf(api, currency);
       if (own.length === 0)
         own.push(
           api.createAccount({
@@ -161,5 +197,16 @@ const createDayTills =
       }));
     });
 
-export { createAccountFor, createDayTills, createDefaultAccount };
-export type { AccountForInput, AccountMethod, DayTill, DayTillsInput };
+export {
+  createAccountFor,
+  createDayTills,
+  createDefaultAccount,
+  createTillsToCount,
+};
+export type {
+  AccountForInput,
+  AccountMethod,
+  DayTill,
+  DayTillsInput,
+  TillToCount,
+};
