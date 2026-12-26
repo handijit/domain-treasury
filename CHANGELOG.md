@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.18.1] - 2026-12-26
+
+### Fixed
+
+- `CashCloseWizard`: a till of gold (`HAS-G`) speaks of gold and grams, not of money: its count is "Sayılan altın (g has)",
+  one left blank says "Kasadaki altını tartıp gramını yazın (ör. 12,350).", and what is handed over is gold. The words are
+  `cashClose.gold`; the sentence above the button is the uncounted till's own.
+
 ## [3.18.0] - 2026-12-26
 
 ### Added

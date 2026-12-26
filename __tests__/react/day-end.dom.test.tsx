@@ -460,7 +460,7 @@ describe("the day end on one screen", () => {
     ).toHaveLength(1);
     type(/^Sayılan tutar \(TL\) · Merkez kasa/, "1000");
     type(/^Sayılan tutar \(USD\) · Döviz kasa/, "100");
-    type(/^Sayılan tutar \(g has\) · Has kasası/, "12,340");
+    type(/^Sayılan altın \(g has\) · Has kasası/, "12,340");
     expect(gapOf(gold.id).textContent).toMatch(/Eksik 0,005/);
     expect(screen.getAllByText(t.cashClose.noDifference)).toHaveLength(2);
     const section = screen.getByRole("region", { name: "Sarrafiye ve hurda" });
@@ -482,6 +482,70 @@ describe("the day end on one screen", () => {
     });
     expect(world.service.listSessions().total).toBe(3);
     expect(world.service.getAccount(gold.id).balance).toBe(12_340);
+  });
+
+  test("a till of gold never speaks of money, a till of dollars does", async () => {
+    const world = screenWorld();
+    const gold = world.service.createAccount({
+      kind: "cash",
+      name: "Has kasası",
+      currency: "HAS-G",
+      openingBalance: 12_345 as never,
+      openingRate: rate(4_000),
+    });
+    const more = {
+      count: "denominations",
+      handoverTo: [{ id: "office", name: "Ofis" }],
+    } as const;
+    const said = () => document.querySelector("main")?.textContent ?? "";
+    const alone = show(
+      <CashCloseWizard
+        port={portOf(world, [{ id: gold.id, ...more }])}
+        onDone={vi.fn()}
+      />
+    );
+    await screen.findByLabelText(/^Sayılan altın \(g has\)/);
+    click(t.cashClose.close);
+    // Under the box and above the button.
+    expect(
+      await screen.findAllByText(t.cashClose.gold.countMissing)
+    ).toHaveLength(2);
+    // Nothing on the whole screen, whatever is added to it: not a word, a unit or an example of money.
+    const money = /para(?!t)|tutar|adet|küpür|kuruş|\bTL\b|1\.250,00/iu;
+    expect(said()).not.toMatch(money);
+    type(/^Sayılan altın \(/, "12,000");
+    expect(gapOf(gold.id).textContent).toContain("Eksik 0,345 g has");
+    expect(
+      screen.getByRole("combobox", { name: /^Sayılan altını teslim et/ })
+    ).toBeTruthy();
+    expect(screen.getByLabelText(/^Fark nedeni/)).toBeTruthy();
+    expect(said()).not.toMatch(money);
+    expect(t.cashClose.changed).not.toMatch(money);
+    alone.unmount();
+
+    show(
+      <CashCloseWizard
+        port={portOf(world, [{ id: world.usd.id }, { id: gold.id }])}
+        onDone={vi.fn()}
+      />
+    );
+    await screen.findByRole("group", { name: "Döviz kasa" });
+    click(t.cashClose.close);
+    // Each box says its own; above the button stands the first till left uncounted.
+    expect(await screen.findAllByText(t.cashClose.countMissing)).toHaveLength(
+      2
+    );
+    expect(
+      group("Has kasası").getByText(t.cashClose.gold.countMissing)
+    ).toBeTruthy();
+    type(/^Sayılan tutar \(USD\)/, "100");
+    click(t.cashClose.close);
+    await waitFor(() => {
+      expect(screen.getAllByText(t.cashClose.gold.countMissing)).toHaveLength(
+        2
+      );
+    });
+    expect(screen.queryByText(t.cashClose.countMissing)).toBeNull();
   });
 
   test("two tills of one currency: each its own notes, difference and reason", async () => {

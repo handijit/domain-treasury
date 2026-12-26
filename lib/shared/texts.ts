@@ -489,11 +489,17 @@ const TREASURY_TEXTS = {
       print: "Tutanağı yazdır",
       blockers: "Kasayı kapatmadan önce",
       countMissing: "Kasadaki parayı sayıp tutarı yazın (ör. 1.250,00).",
+      /** Said instead of the words of the same name of a till that holds gold by the gram. */
+      gold: {
+        counted: "Sayılan altın",
+        countMissing: "Kasadaki altını tartıp gramını yazın (ör. 12,350).",
+        handoverAccount: "Sayılan altını teslim et",
+      },
       noteMissing: "Farkın nedenini yazın.",
       noTill: "Önce bir kasa hesabı ekleyin.",
       notOpened: "Kasa açılamadı. Yeniden deneyin.",
       changed:
-        "Siz sayarken kasada değişiklik oldu. Yeni tutarlara bakıp yeniden kapatın.",
+        "Siz sayarken kasada değişiklik oldu. Yeni değerlere bakıp yeniden kapatın.",
     },
     takeBack: {
       title: "Hareketi geri al",

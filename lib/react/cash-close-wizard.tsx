@@ -46,6 +46,9 @@ import { useTreasuryTexts } from "./provider";
 /** How long the notice of a closed day offers its printout; its report prints it afterwards. */
 const PRINT_OFFER_MS = 10_000;
 
+/** The unit of a till that holds fine gold, counted by the gram. */
+const GOLD = "HAS-G";
+
 /** A till to close, as the program gives it. */
 type CashCloseTill = {
   /** The till's account. */
@@ -157,6 +160,10 @@ const EMPTY: Entry = {
 };
 
 const nameOf = ({ label, account }: ShownTill): string => label ?? account.name;
+
+/** The words of a till by what it holds: gold is weighed, everything else is money. */
+const wordsOf = (words: Words, { account }: ShownTill): Words =>
+  account.currency === GOLD ? { ...words, ...words.gold } : words;
 
 /** A note or a coin as people say it: "200 TL", "50 kuruş". */
 const denominationText = (
@@ -404,7 +411,7 @@ const TillCount = ({
   timeZone: string | undefined;
 }): ReactElement => {
   const texts = useTreasuryTexts();
-  const t = texts.screens.cashClose;
+  const t = wordsOf(texts.screens.cashClose, till);
   const [isDetailed, setIsDetailed] = useState(false);
   const [isByPieces, setIsByPieces] = useState(false);
   const { account, expected } = till;
@@ -556,7 +563,7 @@ const TillFinish = ({
   isMissing,
   onChange,
 }: TillProps & { isMissing: boolean }): ReactElement => {
-  const t = useTreasuryTexts().screens.cashClose;
+  const t = wordsOf(useTreasuryTexts().screens.cashClose, till);
   const { currency } = till.account;
   const suffix = isSingle ? "" : ` · ${nameOf(till)}`;
   const comparisons = till.comparisons ?? [];
@@ -725,8 +732,8 @@ const CashCloseWizard = ({
   };
   /** What the user has left undone, in the order of the screen. */
   const missing = async (): Promise<string | null> => {
-    if (tills.some((till) => entryOf(till).total === null))
-      return t.countMissing;
+    const uncounted = tills.find((till) => entryOf(till).total === null);
+    if (uncounted !== undefined) return wordsOf(t, uncounted).countMissing;
     for (const { validate } of extraSteps) {
       const problem = (await validate?.()) ?? null;
       if (problem !== null) return problem;
