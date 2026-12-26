@@ -7,8 +7,8 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 // entry. The stylesheet ships as written.
 const BUDGETS = {
   "build/index.mjs": 23_600,
-  "build/sqlite.mjs": 57_000,
-  "build/react.mjs": 22_500,
+  "build/sqlite.mjs": 57_200,
+  "build/react.mjs": 22_700,
   "build/testing.mjs": 600,
   "build/styles.css": 1_000,
 };

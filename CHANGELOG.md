@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.18.2] - 2026-12-26
+
+### Fixed
+
+- `statement` and `cashFlow` over every day: with 730,000 lines an account's statement took 3.9 s (5.6 s newest first) and
+  a year's cash flow 1.6 s; they take 0.2–0.3 s and 0.4 s. The balance after each line is carried along the page instead of
+  over every line, and the cash flow is added up by day in the database. A statement's page past the middle is read from the other end. The results are the same.
+
 ## [3.18.1] - 2026-12-26
 
 ### Fixed

@@ -88,56 +88,96 @@ const createReports = (
       account.id,
       from
     );
-    const closing = asKurus(
-      opening +
-        total(
-          "SELECT SUM(amount) AS total FROM treasury_movement WHERE account_id = ? AND date >= ? AND date <= ?",
-          account.id,
-          from,
-          to
-        )
-    );
     const where: string[] = [];
     const params: SqlValue[] = [];
     if (query.kind != null) {
-      where.push("kind = ?");
+      where.push("m.kind = ?");
       params.push(query.kind);
     }
     for (const word of searchWords(query.search ?? "", 8)) {
-      where.push("search LIKE ?");
+      where.push("m.search LIKE ?");
       params.push(`%${word}%`);
     }
-    const filter = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
-    const ranged = `WITH ranged AS (
-        SELECT *, ? + SUM(amount) OVER (ORDER BY date, created_at, id ROWS UNBOUNDED PRECEDING)
-          AS running, ${countedMovementSql()} AS counted
-        FROM treasury_movement m WHERE account_id = ? AND date >= ? AND date <= ?
-      )`;
-    const rangeParams: SqlValue[] = [opening, account.id, from, to];
+    const isNarrowed = where.length > 0;
+    const asked = isNarrowed ? where.join(" AND ") : "TRUE";
+    const ranged =
+      "FROM treasury_movement m WHERE m.account_id = ? AND m.date >= ? AND m.date <= ?";
+    const range: SqlValue[] = [account.id, from, to];
+    // One reading for the whole range and for the asked lines in it.
     const summary = context.get<{
-      total: number;
+      moved: number | null;
+      total: number | null;
       total_in: number | null;
       total_out: number | null;
     }>(
-      `${ranged} SELECT COUNT(*) AS total,
-         SUM(CASE WHEN counted AND amount > 0 THEN amount ELSE 0 END) AS total_in,
-         SUM(CASE WHEN counted AND amount < 0 THEN -amount ELSE 0 END) AS total_out
-       FROM ranged ${filter}`,
-      ...rangeParams,
-      ...params
-    ) as { total: number; total_in: number | null; total_out: number | null };
+      `SELECT SUM(amount) AS moved, SUM(asked) AS total,
+         SUM(CASE WHEN asked AND amount > 0 AND counted THEN amount ELSE 0 END) AS total_in,
+         SUM(CASE WHEN asked AND amount < 0 AND counted THEN -amount ELSE 0 END) AS total_out
+       FROM (SELECT m.amount, ${asked} AS asked, ${countedMovementSql()} AS counted ${ranged})`,
+      ...params,
+      ...range
+    ) as {
+      moved: number | null;
+      total: number | null;
+      total_in: number | null;
+      total_out: number | null;
+    };
+    const closing = asKurus(opening + (summary.moved ?? 0));
     const limit = Math.min(Math.max(query.limit ?? 200, 1), 1000);
-    const way = query.newestFirst === true ? "DESC" : "ASC";
-    const rows = context
-      .all<MovementRow & { running: Kurus }>(
-        `${ranged} SELECT ${MOVEMENT_COLUMNS}, running FROM ranged ${filter}
-         ORDER BY date ${way}, created_at ${way}, id ${way} LIMIT ? OFFSET ?`,
-        ...rangeParams,
-        ...params,
-        limit,
-        Math.max(query.offset ?? 0, 0)
-      )
-      .map((row) => ({ ...toMovement(row), balance: row.running }));
+    const offset = Math.max(query.offset ?? 0, 0);
+    const count = summary.total ?? 0;
+    // A page past the middle is read from the other end: the last one costs what the first does.
+    const behind = Math.max(count - offset - limit, 0);
+    const isFromEnd = behind < offset;
+    const isDescending = (query.newestFirst === true) !== isFromEnd;
+    const way = isDescending ? "DESC" : "ASC";
+    const skip = isFromEnd ? behind : offset;
+    const size = Math.min(limit, Math.max(count - offset, 0));
+    const page = context.all<MovementRow>(
+      `SELECT ${MOVEMENT_COLUMNS} ${ranged} AND ${asked}
+       ORDER BY m.date ${way}, m.created_at ${way}, m.id ${way} LIMIT ? OFFSET ?`,
+      ...range,
+      ...params,
+      size,
+      skip
+    );
+    // The balance after a line is that of every line, the ones not asked for too. It is carried
+    // along the page from the end the page starts at, so a line is added up once at most.
+    const place = (row: MovementRow): SqlValue[] => [
+      row.date,
+      row.created_at,
+      row.id,
+    ];
+    const PLACE = "(m.date, m.created_at, m.id)";
+    /** What the lines strictly between two places add up to; a null place is the range's own end. */
+    const movedBetween = (
+      after: MovementRow | null,
+      before: MovementRow | null
+    ): number =>
+      total(
+        `SELECT SUM(m.amount) AS total FROM treasury_movement m WHERE m.account_id = ?
+           AND ${after === null ? "m.date >= ?" : `${PLACE} > (?, ?, ?)`}
+           AND ${before === null ? "m.date <= ?" : `${PLACE} < (?, ?, ?)`}`,
+        account.id,
+        ...(after === null ? [from] : place(after)),
+        ...(before === null ? [to] : place(before))
+      );
+    const skipped = (last: MovementRow | null, next: MovementRow): number => {
+      // Without a filter nothing stands between two lines of a page, nor before the first page.
+      if (!isNarrowed && (last !== null || skip === 0)) return 0;
+      return isDescending ? movedBetween(next, last) : movedBetween(last, next);
+    };
+    let running: number = isDescending ? closing : opening;
+    let last: MovementRow | null = null;
+    const rows = page.map((row) => {
+      const between = skipped(last, row);
+      last = row;
+      running += isDescending ? -between : between + row.amount;
+      const balance = asKurus(running);
+      if (isDescending) running -= row.amount;
+      return { ...toMovement(row), balance };
+    });
+    if (isFromEnd) rows.reverse();
     return {
       account,
       opening,
@@ -145,7 +185,7 @@ const createReports = (
       totalIn: asKurus(summary.total_in ?? 0),
       totalOut: asKurus(summary.total_out ?? 0),
       rows,
-      total: summary.total,
+      total: count,
     };
   };
 
@@ -231,8 +271,13 @@ const createReports = (
       .filter((kind) => kind.internal && kind.id !== "opening")
       .map((kind) => kind.id);
     const internalList = internal.map(() => "?").join(", ");
-    const flows = context.all<{ date: string; amount_base: number }>(
-      `SELECT m.date, m.amount_base FROM treasury_movement m
+    const flows = context.all<{
+      date: string;
+      total_in: number;
+      total_out: number;
+    }>(
+      `SELECT m.date, SUM(MAX(m.amount_base, 0)) AS total_in, SUM(MAX(-m.amount_base, 0)) AS total_out
+       FROM treasury_movement m
        JOIN treasury_account a ON a.id = m.account_id
        WHERE ${ACCOUNT_KIND_SQL} IN (${kindList}) AND m.date >= ? AND m.date <= ? AND m.kind <> 'opening'
          AND ${countedMovementSql()}
@@ -240,7 +285,8 @@ const createReports = (
            SELECT 1 FROM treasury_movement o JOIN treasury_account oa ON oa.id = o.account_id
            WHERE o.group_id = m.group_id AND o.id <> m.id
              AND COALESCE(oa.kind_detail, oa.kind) IN (${kindList})
-         ))`,
+         ))
+       GROUP BY m.date`,
       ...kinds,
       query.from,
       query.to,
@@ -270,8 +316,8 @@ const createReports = (
       buckets.get(periodStart(date, granularity)) as Bucket;
     for (const flow of flows) {
       const bucket = bucketOf(flow.date);
-      if (flow.amount_base >= 0) bucket.in += flow.amount_base;
-      else bucket.out -= flow.amount_base;
+      bucket.in += flow.total_in;
+      bucket.out += flow.total_out;
     }
     if (query.includeProjected !== false) {
       const statuses = [...OPEN_RECEIVED, "issued"];
