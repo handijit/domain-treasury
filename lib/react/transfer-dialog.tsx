@@ -1,5 +1,6 @@
 import { parseKurus, parseRate } from "@handijitcom/app-kit";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type { Kurus } from "@handijitcom/decimal";
 import type {
@@ -53,6 +54,8 @@ type FormProps = Pick<
   accounts: readonly TransferAccount[];
   today: string;
   submit: Submit;
+  /** The reads the accounts come from; a program's own port hands them over read. */
+  reads?: readonly FormRead[];
 };
 
 const TransferForm = ({
@@ -63,6 +66,7 @@ const TransferForm = ({
   accounts,
   today,
   submit,
+  reads,
 }: FormProps): ReactElement => {
   const texts = useTreasuryTexts();
   const t = texts.screens.transfer;
@@ -147,6 +151,7 @@ const TransferForm = ({
       isDirty={values.amount !== "" || values.description !== ""}
       error={submit.error ?? undefined}
       onSubmit={save}
+      reads={reads}
       testId="treasury-transfer"
     >
       <div className="hd-treasury-form">
@@ -243,6 +248,7 @@ const ProviderTransfer = (
     <TransferForm
       {...props}
       accounts={accounts.data ?? []}
+      reads={[accounts]}
       port={{
         transfer: async (input) => {
           await client.transfer(input);
@@ -255,9 +261,9 @@ const ProviderTransfer = (
   );
 };
 
-const PortTransfer = (props: Omit<FormProps, "submit">): ReactElement => (
-  <TransferForm {...props} submit={usePortSubmit()} />
-);
+const PortTransfer = (
+  props: Omit<FormProps, "submit" | "reads">
+): ReactElement => <TransferForm {...props} submit={usePortSubmit()} />;
 
 /** Moves money between two own accounts, in one or two currencies. */
 const TransferDialog = ({

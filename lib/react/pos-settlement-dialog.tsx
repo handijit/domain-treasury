@@ -12,6 +12,7 @@ import type {
   MovementId,
   PosPendingItem,
 } from "@handijitcom/domain-treasury";
+import { WriteButton } from "@handijitcom/app-kit/react";
 import { Button, Checkbox, Modal, UIVariant } from "@handijitcom/ui";
 import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
@@ -21,6 +22,7 @@ import {
   Choice,
   DateInput,
   FormError,
+  ReadsNotice,
   ShownValue,
   TextInput,
   useSubmit,
@@ -60,6 +62,10 @@ const PosSettlementDialog = ({
   const pending = useLoad<PosPendingItem[]>(
     () => (pos === null ? Promise.resolve([]) : client.posPending(pos.id)),
     `pending:${String(pos?.id ?? "")}`
+  );
+  const reads = [accounts, pending];
+  const isRead = reads.every(
+    ({ error, isLoading }) => error === null && !isLoading
   );
   const [excluded, setExcluded] = useState<ReadonlySet<MovementId>>(new Set());
   const [bank, setBank] = useState<TreasuryAccountId | null>(null);
@@ -112,21 +118,21 @@ const PosSettlementDialog = ({
           <Button type="button" variant={UIVariant.SECONDARY} onClick={onClose}>
             {t.cancel}
           </Button>
-          <Button
+          <WriteButton
             type="button"
             variant={UIVariant.PRIMARY}
             isLoading={submit.isSaving}
             disabled={chosen.length === 0}
-            onClick={() => {
-              void save();
-            }}
+            reads={reads}
+            onClick={save}
           >
             {t.save}
-          </Button>
+          </WriteButton>
         </>
       }
     >
       <div className="hd-treasury-form">
+        <ReadsNotice reads={reads} />
         <FormError message={submit.error} />
         <div className="hd-treasury-form__row">
           {posAccounts.length > 1 && (
@@ -167,7 +173,7 @@ const PosSettlementDialog = ({
         <fieldset className="hd-treasury-fieldset">
           <legend>{t.pending}</legend>
           {items.length === 0 ? (
-            <p className="hd-treasury-muted">{t.none}</p>
+            isRead && <p className="hd-treasury-muted">{t.none}</p>
           ) : (
             <ul className="hd-treasury-checklist">
               {items.map((item) => (

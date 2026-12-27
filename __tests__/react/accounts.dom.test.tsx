@@ -11,7 +11,14 @@ import {
   TransferDialog,
 } from "../../lib/react";
 import { violationsInBothThemes } from "../support/dom";
-import { choose, click, mount, screenWorld, type } from "../support/screens";
+import {
+  choose,
+  click,
+  clickOnceRead,
+  mount,
+  screenWorld,
+  type,
+} from "../support/screens";
 import { tl } from "../support/treasury";
 
 const s = TREASURY_TEXTS.screens;
@@ -332,7 +339,7 @@ describe("the movement dialog", () => {
         renderParty,
       }
     );
-    click(s.movement.save);
+    await clickOnceRead(s.movement.save);
     expect(
       await screen.findByText(TREASURY_TEXTS.validation.required)
     ).toBeTruthy();

@@ -20,7 +20,14 @@ import {
   TreasuryProvider,
   useTreasury,
 } from "../../lib/react";
-import { choose, click, mount, screenWorld, type } from "../support/screens";
+import {
+  choose,
+  click,
+  clickOnceRead,
+  mount,
+  screenWorld,
+  type,
+} from "../support/screens";
 import { tl } from "../support/treasury";
 
 const s = TREASURY_TEXTS.screens;
@@ -91,7 +98,7 @@ describe("the dialogs' corners", () => {
     mount(<TransferDialog isOpen onClose={() => undefined} />, {
       client: world.client,
     });
-    click(s.transfer.save);
+    await clickOnceRead(s.transfer.save);
     expect(
       await screen.findAllByText(TREASURY_TEXTS.validation.required)
     ).toHaveLength(2);

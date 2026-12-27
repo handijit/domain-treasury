@@ -2,14 +2,18 @@ import type { FieldErrors } from "@handijitcom/domain-treasury";
 import { fieldErrorsOf } from "@handijitcom/domain-treasury";
 import { messageOf as readableMessage } from "@handijitcom/app-kit";
 import { isServiceError } from "@handijitcom/data";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import type { SelectOption } from "@handijitcom/ui";
 import {
   Alert,
+  Button,
   DateField,
   Field,
   Input,
   Select,
   Textarea,
+  UISize,
+  UIVariant,
 } from "@handijitcom/ui";
 import { isCurrencyCode } from "@handijitcom/tr-codes";
 import { useCallback, useState } from "react";
@@ -252,6 +256,38 @@ const FormError = ({
 }): ReactElement | null =>
   message === null ? null : <Alert tone="danger">{message}</Alert>;
 
+/** What a dialog's failed reads say, each sentence once, with the way to read them again. */
+const ReadsNotice = ({
+  reads,
+}: {
+  reads: readonly FormRead[];
+}): ReactElement | null => {
+  const { retry } = useTreasuryTexts().screens.common;
+  const failed = reads.filter(({ error }) => error !== null);
+  if (failed.length === 0) return null;
+  return (
+    <Alert
+      tone="danger"
+      action={
+        <Button
+          type="button"
+          variant={UIVariant.SECONDARY}
+          size={UISize.SMALL}
+          onClick={() => {
+            failed.forEach(({ reload }) => {
+              reload();
+            });
+          }}
+        >
+          {retry}
+        </Button>
+      }
+    >
+      {[...new Set(failed.map(({ error }) => error))].join(" ")}
+    </Alert>
+  );
+};
+
 /** A save in progress: its error, the errors of its fields, and the call that runs it. */
 type Submit = {
   isSaving: boolean;
@@ -313,6 +349,7 @@ export {
   DateInput,
   FormError,
   NoteInput,
+  ReadsNotice,
   ShownValue,
   TextInput,
   usePortSubmit,

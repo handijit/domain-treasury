@@ -5,7 +5,7 @@ import {
   messageOf,
 } from "@handijitcom/app-kit";
 import { Wizard } from "@handijitcom/app-kit/react";
-import type { WizardStep } from "@handijitcom/app-kit/react";
+import type { FormRead, WizardStep } from "@handijitcom/app-kit/react";
 import { asKurus, sum } from "@handijitcom/decimal";
 import type { Kurus } from "@handijitcom/decimal";
 import type {
@@ -706,6 +706,14 @@ const CashCloseWizard = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const read: FormRead = {
+    isLoading: day === null && error === null,
+    error,
+    reload: () => {
+      setError(null);
+      load();
+    },
+  };
   const shown = day ?? NOT_READ;
   const { tills, blockers } = shown;
   const isSingle = tills.length === 1;
@@ -854,12 +862,10 @@ const CashCloseWizard = ({
       title={t.title}
       finishLabel={t.close}
       steps={[screen]}
-      isLoading={day === null && error === null}
-      error={error}
-      onRetry={() => {
-        setError(null);
-        load();
-      }}
+      isLoading={read.isLoading}
+      error={read.error}
+      onRetry={read.reload}
+      reads={[read]}
       isDirty={Object.keys(entries).length > 0}
       onCancel={onDone}
       onFinish={finish}

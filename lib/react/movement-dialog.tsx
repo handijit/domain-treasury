@@ -8,6 +8,7 @@ import type {
   PaymentMethod,
 } from "@handijitcom/domain-treasury";
 import { PAYMENT_METHODS } from "@handijitcom/domain-treasury";
+import { WriteButton } from "@handijitcom/app-kit/react";
 import { Button, Modal, UIVariant } from "@handijitcom/ui";
 import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
@@ -19,6 +20,7 @@ import {
   DateInput,
   FormError,
   NoteInput,
+  ReadsNotice,
   TextInput,
   useSubmit,
 } from "./fields";
@@ -148,31 +150,30 @@ const MovementDialog = ({
             {t.cancel}
           </Button>
           {numbered && (
-            <Button
+            <WriteButton
               type="button"
               variant={UIVariant.SECONDARY}
               isLoading={submit.isSaving}
-              onClick={() => {
-                void save(true);
-              }}
+              reads={[accounts]}
+              onClick={() => save(true)}
             >
               {t.saveAndPrint}
-            </Button>
+            </WriteButton>
           )}
-          <Button
+          <WriteButton
             type="button"
             variant={UIVariant.PRIMARY}
             isLoading={submit.isSaving}
-            onClick={() => {
-              void save(false);
-            }}
+            reads={[accounts]}
+            onClick={() => save(false)}
           >
             {t.save}
-          </Button>
+          </WriteButton>
         </>
       }
     >
       <div className="hd-treasury-form">
+        <ReadsNotice reads={[accounts]} />
         <FormError
           message={
             submit.error ?? (accounts.data?.length === 0 ? t.noAccount : null)

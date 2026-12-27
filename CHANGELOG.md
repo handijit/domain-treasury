@@ -6,6 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.18.3] - 2026-12-27
+
+### Fixed
+
+- `MovementDialog`, `PosSettlementDialog`, `ChequeMoveDialog` and `TransferDialog` (over the provider): nothing is saved
+  before the accounts, and a POS account's waiting receipts, have arrived; the button says "Bilgiler okunuyor.". A read
+  that failed says its sentence in the dialog with "Yeniden dene". Another POS account's receipts are no longer paid out
+  while the chosen one's are on their way, and "none waiting" is said only once that is known.
+- The saves of the first three are greyed with the reason while the program is read-only, as the others' are.
+
+### Changed
+
+- `CashCloseWizard` names its day as what its finish waits for (`reads`); it showed no button before the day was read already.
+- Needs `@handijitcom/app-kit` 8.27.
+
 ## [3.18.2] - 2026-12-26
 
 ### Fixed

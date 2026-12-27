@@ -96,4 +96,18 @@ const click = (name: RegExp | string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
-export { choose, click, mount, screenWorld, type };
+/** Presses `name` once what its dialog reads has arrived. */
+const clickOnceRead = async (name: string) => {
+  await waitFor(() => {
+    if (isClosed(name)) throw new Error(`"${name}" is still closed`);
+  });
+  click(name);
+};
+
+/** Whether a press of `name` can do nothing. */
+const isClosed = (name: string): boolean => {
+  const button = screen.getByRole<HTMLButtonElement>("button", { name });
+  return button.disabled || button.getAttribute("aria-disabled") === "true";
+};
+
+export { choose, click, clickOnceRead, isClosed, mount, screenWorld, type };
