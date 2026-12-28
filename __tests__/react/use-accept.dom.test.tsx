@@ -1,9 +1,10 @@
+import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { ServiceError } from "@handijitcom/data";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { TREASURY_TEXTS } from "../../lib/index";
-import { useAccept } from "../../lib/react/use-accept";
+import { useAccept } from "../../lib/react";
 
 const question = (word: string) =>
   new ServiceError(`${word}?`, "BLOCKED", { details: { accept: word } });
@@ -33,6 +34,36 @@ describe("useAccept", () => {
     });
     expect(await send(2)).toBe("written");
     expect(write).toHaveBeenLastCalledWith({ accept: ["low", "over"] });
+  });
+
+  // Guard: a program's own dialog knows a refusal by app-kit's class and lost it once asked.
+  test("a question a program's call throws is one too, and stays of its class", async () => {
+    const { result } = renderHook(() => useAccept());
+    const write = vi.fn((yes: { accept?: string[] }) =>
+      yes.accept === undefined
+        ? Promise.reject(
+            new ProgramRefusalError({
+              ok: false,
+              code: "BLOCKED",
+              message: "Kasada 50 TL var.",
+              fields: [{ field: "amount", message: "Kasada 50 TL var." }],
+              details: { accept: "insufficient_balance", held: 5_000 },
+            })
+          )
+        : Promise.resolve("written")
+    );
+    const asked = await result.current(1, write).catch((e: unknown) => e);
+    expect(asked).toBeInstanceOf(ProgramRefusalError);
+    expect(asked).toMatchObject({
+      message: `Kasada 50 TL var. ${TREASURY_TEXTS.screens.common.askAgain}`,
+      code: "BLOCKED",
+      fields: [{ field: "amount" }],
+      details: { accept: "insufficient_balance", held: 5_000 },
+    });
+    expect(await result.current(1, write)).toBe("written");
+    expect(write).toHaveBeenLastCalledWith({
+      accept: ["insufficient_balance"],
+    });
   });
 
   test("a refusal that is no question comes through as it is", async () => {

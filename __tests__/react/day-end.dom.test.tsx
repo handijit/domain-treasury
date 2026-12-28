@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { AppKitProvider, ReadOnlyProvider } from "@handijitcom/app-kit/react";
 import { toast } from "@handijitcom/ui";
 import {
@@ -360,6 +361,46 @@ describe("the day end on one screen", () => {
     await waitFor(() => {
       expect(world.service.currentSession(world.till.id)).toBeNull();
     });
+    expect(close).toHaveBeenLastCalledWith(expect.anything(), {
+      accept: ["large_difference"],
+    });
+  });
+
+  // An engine's page passes its own call, which throws app-kit's class, not data's.
+  test("a question a program's own call throws is asked, and the second press sends the yes", async () => {
+    const world = screenWorld();
+    const base = portOf(world, [{ id: world.till.id }]);
+    const sentence = "Sayım 900 TL eksik. Yine de kapatılsın mı?";
+    const close = vi.fn(
+      (_counts: CashCloseCount[], yes?: { accept?: string[] }) =>
+        yes?.accept?.includes("large_difference") === true
+          ? Promise.resolve([])
+          : Promise.reject(
+              new ProgramRefusalError({
+                ok: false,
+                code: "BLOCKED",
+                message: sentence,
+                details: { accept: "large_difference" },
+              })
+            )
+    );
+    const onDone = vi.fn();
+    show(<CashCloseWizard port={{ ...base, close }} onDone={onDone} />);
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "100");
+    type(/^Fark nedeni/, "bankaya yattı");
+    click(t.cashClose.close);
+    expect(
+      await screen.findByText(
+        new RegExp(`${sentence.replaceAll("?", "\\?")} ${t.common.askAgain}`)
+      )
+    ).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+    click(t.cashClose.close);
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledTimes(1);
+    });
+    expect(close).toHaveBeenCalledTimes(2);
     expect(close).toHaveBeenLastCalledWith(expect.anything(), {
       accept: ["large_difference"],
     });

@@ -97,6 +97,7 @@ const REACT_EXPORTS = [
   "TreasuryProvider",
   "TreasuryTextsProvider",
   "formatCashDifference",
+  "useAccept",
   "useTreasury",
   "useTreasuryTexts",
 ];

@@ -217,10 +217,16 @@ const RANGES = [
   { from: "2027-01-01" },
 ] as const;
 
+/** The random places compared: 1 to `count`. */
+const seeds = (count: number): number[] =>
+  Array.from({ length: count }, (_, at) => at + 1);
+
 describe("every day at once", () => {
-  test("a statement says what the running query said, over random lines, ranges, filters and pages", () => {
-    let compared = 0;
-    for (let seed = 1; seed <= 12; seed += 1) {
+  // One test for each random place: a slow machine then stands still in none of them.
+  test.each(seeds(12))(
+    "a statement says what the running query said, over random lines, ranges, filters and pages (%i)",
+    (seed) => {
+      let compared = 0;
       const { db, service, accounts } = world(seed);
       for (const accountId of accounts)
         for (const range of RANGES)
@@ -255,15 +261,16 @@ describe("every day at once", () => {
                 }).toEqual(statementBefore(db, query));
                 compared += 1;
               }
+      expect(compared).toBe(3 * 5 * 2 * 5 * 6);
     }
-    expect(compared).toBe(12 * 3 * 5 * 2 * 5 * 6);
-  });
+  );
 
-  test("a cash flow adds up what the lines read one by one add up to", () => {
-    const from = "2026-01-01";
-    const to = "2026-04-28";
-    const internal = ["transfer", "pos_settlement"];
-    for (let seed = 1; seed <= 25; seed += 1) {
+  test.each(seeds(25))(
+    "a cash flow adds up what the lines read one by one add up to (%i)",
+    (seed) => {
+      const from = "2026-01-01";
+      const to = "2026-04-28";
+      const internal = ["transfer", "pos_settlement"];
       const { db, service } = world(seed);
       for (const accountKinds of [
         ["cash", "bank", "pos"],
@@ -309,7 +316,7 @@ describe("every day at once", () => {
           ]);
         }
     }
-  });
+  );
 
   /**
    * Two years of a busy place. Written in seconds, so it runs only when asked:

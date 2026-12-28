@@ -18,6 +18,8 @@ All notable changes to this package are documented here. The format follows
 - Option `ask`: `overDebt` asks before a receipt above the debt, `largeDifference` before a day end that far off, and
   `futureDate` refuses a day that has not come. None of them is on by default.
 - `CashClosePort.close` gets the yes as a second argument, to spread into every input.
+- `useAccept` (`/react`): the same question in a program's own dialog. A refusal is a question when its `details.accept`
+  is a word, whether it comes as data's `ServiceError` or app-kit's `ProgramRefusalError`.
 
 ### Changed
 

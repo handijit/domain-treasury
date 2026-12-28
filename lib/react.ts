@@ -57,3 +57,4 @@ export type {
   TransferDialogProps,
   TransferPort,
 } from "./react/transfer-dialog";
+export { useAccept } from "./react/use-accept";
