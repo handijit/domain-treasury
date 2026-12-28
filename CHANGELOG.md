@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.21.1] - 2026-12-28
+
 ### Fixed
 
 - A receipt prints the party's telephone the way it is read out (`0532 610 44 18`), not the way it is stored
