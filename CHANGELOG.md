@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-28
+
 ### Added
 
 - `cashDayReport` shows the money paid out beside the receipts: "Çıkan" (payments, expenses, refunds and a program's own
