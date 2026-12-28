@@ -18,8 +18,9 @@ const question = (word: string) =>
 const hook = () =>
   renderHook(() => useAccept(), { wrapper: AppKitProvider }).result;
 const answer = async (sentence: string, name: string): Promise<void> => {
+  // The sentence is drawn a step before its dialog opens: the button is there once it is open.
   await screen.findByText(sentence);
-  fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(await screen.findByRole("button", { name }));
 };
 
 describe("useAccept", () => {

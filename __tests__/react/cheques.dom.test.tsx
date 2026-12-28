@@ -386,7 +386,9 @@ describe("the cheque move dialog", () => {
     click(s.chequeMove.save);
     await screen.findByText(/Yine de/);
     expect(onSaved).not.toHaveBeenCalled();
-    click("Evet, yine de");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Evet, yine de" })
+    );
     await waitFor(() => {
       expect(onSaved).toHaveBeenCalledTimes(1);
     });

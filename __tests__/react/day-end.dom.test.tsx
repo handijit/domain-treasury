@@ -357,14 +357,16 @@ describe("the day end on one screen", () => {
     type(/^Fark nedeni/, "bankaya yattı");
     click(t.cashClose.close);
     await screen.findByText(/Yine de kapatılsın mı/);
-    click("Düzelt");
+    fireEvent.click(await screen.findByRole("button", { name: "Düzelt" }));
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByLabelText(COUNTED));
     });
     expect(world.service.currentSession(world.till.id)).not.toBeNull();
     click(t.cashClose.close);
     await screen.findByText(/Yine de kapatılsın mı/);
-    click("Evet, yine de");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Evet, yine de" })
+    );
     await waitFor(() => {
       expect(world.service.currentSession(world.till.id)).toBeNull();
     });
@@ -399,7 +401,9 @@ describe("the day end on one screen", () => {
     click(t.cashClose.close);
     await screen.findByText(sentence);
     expect(onDone).not.toHaveBeenCalled();
-    click("Evet, yine de");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Evet, yine de" })
+    );
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledTimes(1);
     });

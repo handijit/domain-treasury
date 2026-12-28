@@ -375,7 +375,7 @@ describe("the movement dialog", () => {
     type(/^Tutar/, "5.000");
     click(s.movement.save);
     expect(await screen.findByText(/5\.000.*Yine de/)).toBeTruthy();
-    click("Düzelt");
+    fireEvent.click(await screen.findByRole("button", { name: "Düzelt" }));
     await waitFor(() => {
       expect(document.activeElement).toBe(
         screen.getByTestId("movement-amount")
@@ -387,7 +387,9 @@ describe("the movement dialog", () => {
     click(s.movement.save);
     expect(await screen.findByText(/6\.000/)).toBeTruthy();
     expect(world.service.movements().total).toBe(before);
-    click("Evet, yine de");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Evet, yine de" })
+    );
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });
@@ -585,14 +587,16 @@ describe("the POS payout dialog", () => {
     await choose(/^Hakedişin yattığı hesap/, "Ziraat");
     click(s.pos.save);
     await screen.findByText(/Yine de/);
-    click("Düzelt");
+    fireEvent.click(await screen.findByRole("button", { name: "Düzelt" }));
     await waitFor(() => {
       expect(screen.queryByText(/Yine de/)).toBeNull();
     });
     expect(onClose).not.toHaveBeenCalled();
     click(s.pos.save);
     await screen.findByText(/Yine de/);
-    click("Evet, yine de");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Evet, yine de" })
+    );
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });
