@@ -68,6 +68,11 @@ type TreasuryEvent =
       session: CashSession;
     }
   | {
+      /** The last closed day of a till was opened again. */
+      type: "treasury.session_reopened";
+      session: CashSession;
+    }
+  | {
       type: "treasury.expected_settled";
       settlementId: string;
       receipts: ExpectedReceipt[];

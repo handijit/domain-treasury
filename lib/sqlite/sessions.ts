@@ -11,6 +11,7 @@ import type {
   TreasuryApi,
   OpenSessionInput,
   PaymentMethod,
+  ReopenSessionInput,
   SessionId,
   SessionQuery,
   SessionSummary,
@@ -22,14 +23,37 @@ import {
 } from "@handijitcom/domain-treasury";
 import type { Context } from "./context";
 import { byKind as byKindOrder, byMethod as byMethodOrder } from "./order";
-import type { SessionRow } from "./rows";
-import { toSession } from "./rows";
+import type { MovementsPart } from "./movements";
+import type { MovementRow, SessionRow } from "./rows";
+import { MOVEMENT_COLUMNS, toMovement, toSession } from "./rows";
 
 type Rate = { rate: Rate6; rateDate: string | null };
 
+/** A closed day's own columns, back to those of an open one. */
+const REOPENED = {
+  closed_at: null,
+  closing_date: null,
+  expected: null,
+  counted: null,
+  difference: null,
+  breakdown: [],
+  comparisons: [],
+  note: null,
+  difference_movement_id: null,
+  closed_by: null,
+  handover_account_id: null,
+  handover_amount: null,
+  handover_group_id: null,
+  removed: 0,
+  closed_totals: null,
+} as const;
+
 const createSessions = (
   context: Context,
-  transfer: TreasuryApi["transfer"]
+  {
+    transfer,
+    reverseLegs,
+  }: Pick<TreasuryApi, "transfer"> & Pick<MovementsPart, "reverseLegs">
 ): Pick<
   TreasuryApi,
   | "openSession"
@@ -37,6 +61,7 @@ const createSessions = (
   | "sessionSummary"
   | "closeSession"
   | "closeSessions"
+  | "reopenSession"
   | "listSessions"
 > => {
   const { tx, texts, fail, invalid, stores } = context;
@@ -78,12 +103,17 @@ const createSessions = (
       if (context.openSessionId(account.id) !== null) {
         fail("SESSION_OPEN", { name: account.name });
       }
-      const openingCount = input.openingCount ?? account.balance;
+      context.assertNotFuture(input.date);
+      // Money cannot be counted below zero: a till that owes starts at nothing, less what it owes.
+      const isOwing = input.openingCount === undefined && account.balance < 0;
+      const openingCount = isOwing
+        ? asKurus(0)
+        : (input.openingCount ?? account.balance);
       if (!Number.isSafeInteger(openingCount) || openingCount < 0) {
         invalid({ openingCount: texts.validation.invalidCount });
       }
       const note = input.note?.trim() ?? "";
-      const isDifferent = openingCount !== account.balance;
+      const isDifferent = !isOwing && openingCount !== account.balance;
       if (isDifferent && note === "") {
         const values = {
           balance: context.money(account.balance, account.currency),
@@ -116,7 +146,7 @@ const createSessions = (
         breakdown: [],
         comparisons: [],
         removed: 0,
-        removed_before: 0,
+        removed_before: isOwing ? -account.balance : 0,
       });
       const session = toSession(sessionRow(row.id as SessionId));
       if (isDifferent)
@@ -284,6 +314,7 @@ const createSessions = (
       if (handover.accountId === account.id) fail("SAME_ACCOUNT");
     }
     invalid(fields);
+    context.assertNotFuture(input.date);
     const { totalIn, totalOut } = totals(row.id);
     const expected = asKurus(
       row.opening_count + totalIn - totalOut - row.removed_before
@@ -305,6 +336,23 @@ const createSessions = (
         { note: fillText(texts.errors.NOTE_REQUIRED, { difference: shown }) }
       );
     }
+    const large = context.ask.largeDifference;
+    if (
+      large !== undefined &&
+      Math.abs(difference) >= large &&
+      input.accept?.includes("large_difference") !== true
+    )
+      fail(
+        "LARGE_DIFFERENCE",
+        {
+          difference: context.money(
+            asKurus(Math.abs(difference)),
+            account.currency
+          ),
+        },
+        {},
+        { accept: "large_difference", difference }
+      );
     let differenceMovementId: CashSession["differenceMovementId"] = null;
     if (difference !== 0 && input.postDifference !== false) {
       differenceMovementId = context.insertMovement({
@@ -374,6 +422,86 @@ const createSessions = (
   const closeSession = (input: CloseSessionInput): CashSession =>
     tx(() => handOver(closeCount(input)));
 
+  const reopenSession = (
+    id: SessionId,
+    input: ReopenSessionInput = {}
+  ): CashSession =>
+    tx(() => {
+      const row = sessionRow(id);
+      if (row.status !== "closed") fail("SESSION_NOT_CLOSED");
+      const last = context.get<{ id: SessionId }>(
+        `SELECT id FROM treasury_session WHERE account_id = ? AND status = 'closed'
+           AND deleted_at IS NULL ORDER BY closed_at DESC, id DESC LIMIT 1`,
+        row.account_id
+      ) as { id: SessionId };
+      if (last.id !== id) fail("SESSION_NOT_LAST");
+      const reason = input.reason?.trim() || texts.screens.cashClose.reopened;
+      const handed =
+        row.handover_group_id === null
+          ? []
+          : context
+              .all<MovementRow>(
+                `SELECT ${MOVEMENT_COLUMNS} FROM treasury_movement
+                 WHERE group_id = ? AND reversed_by IS NULL AND reversal_of IS NULL
+                 ORDER BY created_at, id`,
+                row.handover_group_id
+              )
+              .map(toMovement);
+      if (
+        handed.some(
+          (leg) =>
+            leg.sessionId !== null &&
+            sessionRow(leg.sessionId).status === "closed"
+        )
+      )
+        fail("HANDOVER_COUNTED");
+      const later = context.openSessionId(row.account_id);
+      // Two days of one till are never open at once: the later one goes first.
+      if (later !== null)
+        stores.session.remove(later, sessionRow(later).version);
+      stores.session.update(id, row.version, { ...REOPENED, status: "open" });
+      // What was written since the count is this day's now.
+      for (const line of context.all<{ id: string; session: string | null }>(
+        `SELECT id, session_id AS session FROM treasury_movement WHERE account_id = ?1
+           AND (session_id = ?2 OR (session_id IS NULL AND created_at >= ?3)) ORDER BY created_at, id`,
+        row.account_id,
+        later,
+        row.closed_at as string
+      )) {
+        context.run(
+          `UPDATE treasury_movement SET session_id = ?, version = version + 1, updated_at = ?
+           WHERE id = ?`,
+          id,
+          context.now(),
+          line.id
+        );
+        context.data.journal.append({
+          table: "treasury_movement",
+          rowId: line.id,
+          op: "update",
+          version: null,
+          changes: { session_id: [line.session, id] },
+          reason,
+        });
+      }
+      const difference =
+        row.difference_movement_id === null
+          ? []
+          : [context.movement(row.difference_movement_id)];
+      const today = context.today();
+      const day = [row.closing_date as string, today].sort()[1] as string;
+      reverseLegs([...handed, ...difference], day, reason);
+      // The day goes on from what the till holds, whatever a removal took out of it since.
+      const { totalIn, totalOut } = totals(id);
+      const { balance } = context.account(row.account_id);
+      stores.session.update(id, sessionRow(id).version, {
+        removed_before: row.opening_count + totalIn - totalOut - balance,
+      });
+      const session = toSession(sessionRow(id));
+      context.emit({ type: "treasury.session_reopened", session });
+      return session;
+    });
+
   const listSessions = ({ accountId, offset, limit }: SessionQuery = {}) => {
     const filter =
       accountId == null
@@ -404,6 +532,7 @@ const createSessions = (
     sessionSummary,
     closeSession,
     closeSessions,
+    reopenSession,
     listSessions,
   };
 };

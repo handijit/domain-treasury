@@ -1,5 +1,5 @@
 import { formatMoney, mergeTexts, todayIso } from "@handijitcom/app-kit";
-import type { Row } from "@handijitcom/data";
+import type { JsonValue, Row } from "@handijitcom/data";
 import { createSequences, createStore } from "@handijitcom/data/sqlite";
 import type {
   DataContext,
@@ -60,6 +60,16 @@ import {
 } from "./rows";
 import { TREASURY_TABLES } from "./tables";
 
+/** What the service asks before it writes, or refuses; nothing of it by default. */
+type TreasuryAsks = {
+  /** A receipt above what the party owes is asked (`OVER_DEBT`); a down payment never is. */
+  overDebt?: boolean;
+  /** A day end whose difference reaches this (minor units) is asked (`LARGE_DIFFERENCE`). */
+  largeDifference?: Kurus;
+  /** Money or a closing dated after today is refused (`FUTURE_DATE`), with no yes to it. */
+  futureDate?: boolean;
+};
+
 /** Options of `createTreasuryService`. */
 type TreasuryServiceOptions = {
   /**
@@ -93,6 +103,8 @@ type TreasuryServiceOptions = {
    * posted as a `collection` (an advance the allocation may close) and an offset posts nothing.
    */
   depositPartyKind?: string;
+  /** The mistakes a program wants asked or refused at the till. */
+  ask?: TreasuryAsks;
 };
 
 /** A movement to write: the account's currency, rate and session are worked out here. */
@@ -134,8 +146,10 @@ type NewMovement = {
   statementLineId?: string | null;
   printedSeries?: string | null;
   printedNo?: number | null;
-  /** A correction may take a cash register below zero for a moment (a count difference). */
+  /** A correction may take an account below zero: a count difference, a mistake taken back. */
   skipBalanceCheck?: boolean;
+  /** The questions answered with yes (`insufficient_balance`). */
+  accept?: readonly string[] | undefined;
 };
 
 /**
@@ -174,6 +188,8 @@ type PartyPost = {
   /** The makbuz number or the cheque's serial, shown on the statement. */
   reference: string;
   description: string | null;
+  /** Given for a receipt whose amount may be asked against the debt (`ask.overDebt`): the yeses. */
+  acceptOverDebt?: readonly string[];
 };
 
 /** The record stores of the module's synced tables (`@handijitcom/data`'s `createStore`). */
@@ -218,8 +234,12 @@ type Context = {
   fail: (
     code: TreasuryRefusal,
     values?: Readonly<Record<string, string | number>>,
-    fields?: FieldErrors
+    fields?: FieldErrors,
+    details?: Readonly<Record<string, JsonValue>>
   ) => never;
+  /** Refuses a day after today, when the program wants it (`ask.futureDate`). */
+  assertNotFuture: (date: string) => void;
+  ask: TreasuryAsks;
   invalid: (fields: FieldErrors) => void;
   money: (amount: number, currency: string) => string;
   account: (id: TreasuryAccountId) => Account;
@@ -324,8 +344,14 @@ const createContext = (
   };
   const sequences = createSequences(data);
 
-  const fail: Context["fail"] = (code, values = {}, fields = {}) => {
-    throw treasuryError(texts, code, values, fields);
+  const fail: Context["fail"] = (code, values = {}, fields = {}, details) => {
+    throw treasuryError(texts, code, values, fields, details);
+  };
+  const ask = options.ask ?? {};
+  const today = (): string => todayIso(data.now(), timeZone);
+  const assertNotFuture = (date: string): void => {
+    if (ask.futureDate === true && date > today())
+      fail("FUTURE_DATE", {}, { date: texts.errors.FUTURE_DATE });
   };
 
   const money = (amount: number, currency: string): string =>
@@ -409,12 +435,24 @@ const createContext = (
       input.skipBalanceCheck !== true &&
       input.amount < 0 &&
       !target.allowNegative &&
-      balance < 0
+      balance < 0 &&
+      input.accept?.includes("insufficient_balance") !== true
     ) {
-      fail("INSUFFICIENT_BALANCE", {
-        name: target.name,
-        balance: money(target.balance, target.currency),
-      });
+      fail(
+        "INSUFFICIENT_BALANCE",
+        {
+          name: target.name,
+          balance: money(target.balance, target.currency),
+          needed: money(-input.amount, target.currency),
+        },
+        {},
+        {
+          accept: "insufficient_balance",
+          accountId: target.id,
+          balance: target.balance,
+          needed: -input.amount,
+        }
+      );
     }
     const row = stores.movement.insert({
       ...(input.id === undefined ? {} : { id: input.id }),
@@ -500,6 +538,23 @@ const createContext = (
         }));
     if (amount <= 0)
       fail("INVALID_INPUT", {}, { amount: texts.validation.amountPositive });
+    if (
+      ask.overDebt === true &&
+      post.acceptOverDebt?.includes("over_debt") === false
+    ) {
+      const debt = Math.max(0, ledgerOf().balance(target.id).balance);
+      const over = amount - debt;
+      if (over > 0)
+        fail(
+          "OVER_DEBT",
+          {
+            debt: money(debt, target.currency),
+            over: money(over, target.currency),
+          },
+          {},
+          { accept: "over_debt", debt, over }
+        );
+    }
     const foreign = target.currency !== BASE_CURRENCY;
     const posted = ledgerOf().post({
       accountId: target.id,
@@ -545,7 +600,7 @@ const createContext = (
     sequences,
     texts,
     now: data.now,
-    today: () => todayIso(data.now(), timeZone),
+    today,
     user: data.actor,
     kinds,
     kindLabel: (kind) =>
@@ -554,6 +609,8 @@ const createContext = (
       kind,
     emit: (event) => options.onEvent?.(event),
     fail,
+    ask,
+    assertNotFuture,
     invalid: (fields) => {
       if (hasErrors(fields)) fail("INVALID_INPUT", {}, fields);
     },
@@ -579,4 +636,10 @@ const createContext = (
 const SOURCE = TREASURY_RECORD_TYPES;
 
 export { createContext, SOURCE };
-export type { PartyPost, Context, TreasuryServiceOptions, NewMovement };
+export type {
+  PartyPost,
+  Context,
+  TreasuryAsks,
+  TreasuryServiceOptions,
+  NewMovement,
+};

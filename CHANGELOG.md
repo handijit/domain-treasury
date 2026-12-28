@@ -6,6 +6,30 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `reopenSession(id, { reason? })`: an account's last closed day is opened again. Its count difference and handover are
+  taken back, what was written since is that day's, and a day opened after it goes. Event `treasury.session_reopened`.
+- `refundParty({ partyAccountId, amount, … })` gives a party what it is owed, out of the accounts its receipts came into.
+- `accept` on `recordMovement`, `recordReceipt`, `recordPayment`, `transfer`, `refundParty`, `closeSession` and the
+  party's cash bridge: the questions answered with yes. A refusal that is a question says its word in `details.accept`.
+- Option `ask`: `overDebt` asks before a receipt above the debt, `largeDifference` before a day end that far off, and
+  `futureDate` refuses a day that has not come. None of them is on by default.
+- `CashClosePort.close` gets the yes as a second argument, to spread into every input.
+
+### Changed
+
+- `INSUFFICIENT_BALANCE` is a question (`insufficient_balance`) and says what the account holds and what leaves it. The
+  dialogs ask it; pressing the button once more is the yes.
+
+### Fixed
+
+- Taking a mistake back (`takeBack`, `reverseMovement`, a cheque's step) is never refused for the account's balance.
+- A payment to a party of a closed day can be taken back, by an adjustment today.
+- A movement dated ahead is taken back on its own day when none is given; it was refused as an invalid date.
+- A till below zero opens its day without a count; it was refused as an invalid count.
+- A closed day's report is named by the day it was closed for, not the one it was opened on.
+
 ## [3.18.3] - 2026-12-27
 
 ### Fixed

@@ -24,6 +24,7 @@ import {
 import type { Submit } from "./fields";
 import { useTreasury, useTreasuryTexts } from "./provider";
 import { useLoad } from "./use-load";
+import { useAccept } from "./use-accept";
 
 /** What the dialog asks of a program that writes through operations of its own. */
 type TransferPort = { transfer: (input: TransferInput) => Promise<unknown> };
@@ -97,6 +98,8 @@ const TransferForm = ({
     to.currency !== BASE_CURRENCY;
   const errorOf = (field: string): string | undefined => submit.fields[field];
 
+  const ask = useAccept();
+
   const save = async (): Promise<void> => {
     const found: FieldErrors = {};
     const amount = parseKurus(values.amount, from?.currency ?? BASE_CURRENCY);
@@ -119,17 +122,18 @@ const TransferForm = ({
       submit.refuse(found);
       return;
     }
+    const input = {
+      fromAccountId: values.from as TreasuryAccountId,
+      toAccountId: values.to as TreasuryAccountId,
+      amount: amount as Kurus,
+      ...(toAmount === null ? {} : { toAmount }),
+      ...(fromRate === null ? {} : { fromRate }),
+      ...(toRate === null ? {} : { toRate }),
+      date: values.date,
+      description: values.description,
+    };
     const isSaved = await submit.run(async () => {
-      await port.transfer({
-        fromAccountId: values.from as TreasuryAccountId,
-        toAccountId: values.to as TreasuryAccountId,
-        amount: amount as Kurus,
-        ...(toAmount === null ? {} : { toAmount }),
-        ...(fromRate === null ? {} : { fromRate }),
-        ...(toRate === null ? {} : { toRate }),
-        date: values.date,
-        description: values.description,
-      });
+      await ask(input, (yes) => port.transfer({ ...input, ...yes }));
       return true;
     });
     if (isSaved !== true) return;

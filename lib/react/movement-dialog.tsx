@@ -27,6 +27,7 @@ import {
 import type { PartyValue } from "./provider";
 import { useTreasury } from "./provider";
 import { useLoad } from "./use-load";
+import { useAccept } from "./use-accept";
 
 /** The kinds a user records by hand in this dialog. */
 type ManualKind =
@@ -58,6 +59,7 @@ const MovementDialog = ({
   const { client, texts, changed, base, today } = useTreasury();
   const t = texts.screens.movement;
   const submit = useSubmit();
+  const ask = useAccept();
   const accounts = useLoad<Account[]>(
     () => client.listAccounts({}),
     "accounts"
@@ -110,21 +112,22 @@ const MovementDialog = ({
       submit.refuse(found);
       return;
     }
+    const input = {
+      accountId: values.accountId as TreasuryAccountId,
+      kind,
+      amount: amount as Kurus,
+      date: values.date,
+      ...(rate === null ? {} : { rate }),
+      method: values.method,
+      partyAccountId: hasParty ? values.party.id : null,
+      partyName: hasParty ? values.party.name : null,
+      ...(partyRate === null ? {} : { partyRate }),
+      category: values.category,
+      documentRef: values.documentRef,
+      description: values.description,
+    };
     const movement = await submit.run(() =>
-      client.recordMovement({
-        accountId: values.accountId as TreasuryAccountId,
-        kind,
-        amount: amount as Kurus,
-        date: values.date,
-        ...(rate === null ? {} : { rate }),
-        method: values.method,
-        partyAccountId: hasParty ? values.party.id : null,
-        partyName: hasParty ? values.party.name : null,
-        ...(partyRate === null ? {} : { partyRate }),
-        category: values.category,
-        documentRef: values.documentRef,
-        description: values.description,
-      })
+      ask(input, (yes) => client.recordMovement({ ...input, ...yes }))
     );
     if (movement === undefined) return;
     changed();

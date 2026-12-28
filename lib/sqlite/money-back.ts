@@ -59,6 +59,7 @@ const createMoneyBack =
       sourceId: line.sourceId,
       documentRefType: SOURCE.movement,
       documentRefId: line.id,
+      skipBalanceCheck: true,
     });
   };
 

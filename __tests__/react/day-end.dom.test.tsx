@@ -335,6 +335,36 @@ describe("the day end on one screen", () => {
     expect(success.mock.calls[0]?.[1]).toBeUndefined();
   });
 
+  test("a large difference is asked; the button once more closes with the yes", async () => {
+    const world = screenWorld({ ask: { largeDifference: tl(500) } });
+    const base = portOf(world, [{ id: world.till.id }]);
+    const close = vi.fn(
+      (counts: CashCloseCount[], yes?: { accept?: string[] }) =>
+        world.client.closeSessions(
+          counts.map(({ sessionId, counted, note }) => ({
+            sessionId,
+            counted,
+            note,
+            date: DAY,
+            ...yes,
+          }))
+        )
+    );
+    show(<CashCloseWizard port={{ ...base, close }} onDone={vi.fn()} />);
+    await screen.findByLabelText(COUNTED);
+    type(COUNTED, "100");
+    type(/^Fark nedeni/, "bankaya yattı");
+    click(t.cashClose.close);
+    expect(await screen.findByText(new RegExp(t.common.askAgain))).toBeTruthy();
+    click(t.cashClose.close);
+    await waitFor(() => {
+      expect(world.service.currentSession(world.till.id)).toBeNull();
+    });
+    expect(close).toHaveBeenLastCalledWith(expect.anything(), {
+      accept: ["large_difference"],
+    });
+  });
+
   test("a device's difference may be explained; a reason typed for a count put right is not written", async () => {
     const world = screenWorld();
     const base = portOf(world, [

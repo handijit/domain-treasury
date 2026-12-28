@@ -119,9 +119,41 @@ type MovementInput = {
    * numbers out (`SEQUENCE_WARNING`, which `checkPrintedReceipt` tells before the save).
    */
   acceptSequenceWarning?: boolean;
+  /**
+   * The questions already answered with yes: the words refusals carried in `details.accept`
+   * (`insufficient_balance`, `over_debt`).
+   */
+  accept?: readonly string[];
 };
 /** A receipt from (tahsilat) or a payment to (tediye) a party, posted to the ledger. */
 type PartyMovementInput = Omit<MovementInput, "kind">;
+/** Money given back to a party: what it paid and is owed again. */
+type RefundPartyInput = {
+  partyAccountId: PartyAccountId;
+  /** Above zero, in the party account's currency; never above what the party is owed. */
+  amount: Kurus;
+  /** Default today. */
+  date?: string;
+  /**
+   * The account the money goes out of. Default the accounts the party's receipts came into, the
+   * newest receipt first; a card receipt paid out since goes back from its bank.
+   */
+  accountId?: TreasuryAccountId | null;
+  description?: string | null;
+  /** The record the money goes back for; both or neither. */
+  sourceType?: string | null;
+  sourceId?: string | null;
+  /**
+   * The questions already answered with yes: the words refusals carried in `details.accept`
+   * (`insufficient_balance`, `over_debt`).
+   */
+  accept?: readonly string[];
+};
+/** Opening a closed cash day again. */
+type ReopenSessionInput = {
+  /** Written on the lines that take the closing back. */
+  reason?: string | null;
+};
 /**
  * Money from one own account to another, in one or two currencies. Both legs carry the same
  * lira value: a TRY leg's amount, else the value at the rate given.
@@ -141,10 +173,15 @@ type TransferInput = {
   /** The day of the rates. */
   rateDate?: string | null;
   description?: string | null;
+  /**
+   * The questions already answered with yes: the words refusals carried in `details.accept`
+   * (`insufficient_balance`, `over_debt`).
+   */
+  accept?: readonly string[];
 };
 /** Undoing a movement with a counter-movement. */
 type ReverseInput = {
-  /** Default today. */
+  /** Default today, or the movement's own day when that is still ahead. */
   date?: string;
   reason?: string | null;
 };
@@ -157,7 +194,7 @@ type MovementUndo =
    * paid out to the bank, or the money goes back from another account.
    */
   | "refund"
-  /** By an `adjustment` today with the same category: income or expense of a closed day. */
+  /** By an `adjustment` today with the same category: income, expense or a payment of a closed day. */
   | "adjustment";
 /** Taking a movement back, whatever happened to it since. */
 type TakeBackInput = ReverseInput & {
@@ -407,6 +444,8 @@ type CloseSessionInput = {
   /** The lira rate of a foreign till's difference and handover; default its last movement's. */
   rate?: Rate6;
   rateDate?: string | null;
+  /** The questions already answered with yes (`large_difference`). */
+  accept?: readonly string[];
   /** Write the difference as a `count_difference` movement, so the balance is the count. Default true. */
   postDifference?: boolean;
   /**
@@ -847,6 +886,11 @@ type TreasuryApi = {
    * till that works with cash days is opened first when it is closed. Answers the lines written.
    */
   takeBack: (id: MovementId, input?: TakeBackInput) => Movement[];
+  /**
+   * Gives a party money back: `refund` lines out of the accounts its receipts came into, posted to
+   * its account. Refused above what the party is owed (`REFUND_TOO_MUCH`, `details.refundable`).
+   */
+  refundParty: (input: RefundPartyInput) => Movement[];
   getMovement: (id: MovementId) => Movement;
   /** The movements of every account, newest first, each with how it may be taken back. */
   movements: (query?: MovementListQuery) => MovementPage;
@@ -885,6 +929,11 @@ type TreasuryApi = {
    * first, then the handovers, so a till that receives another's cash is closed on its own.
    */
   closeSessions: (inputs: readonly CloseSessionInput[]) => CashSession[];
+  /**
+   * Opens an account's last closed day again: its count difference and its handover are taken back,
+   * and what was written since is that day's. A day opened after it goes with it.
+   */
+  reopenSession: (id: SessionId, input?: ReopenSessionInput) => CashSession;
   listSessions: (query?: SessionQuery) => {
     rows: CashSession[];
     total: number;
@@ -1035,6 +1084,8 @@ export type {
   PosSettlement,
   PosSettlementInput,
   ReceiptData,
+  RefundPartyInput,
+  ReopenSessionInput,
   ReverseInput,
   SessionQuery,
   SessionSummary,

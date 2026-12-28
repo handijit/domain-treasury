@@ -358,6 +358,35 @@ describe("the movement dialog", () => {
     expect(world.balanceOf(john)).toBe(-tl(10));
   });
 
+  test("a till that would go below zero is asked; the same save once more is the yes", async () => {
+    const world = screenWorld();
+    const onClose = vi.fn();
+    const before = world.service.movements().total;
+    mount(
+      <MovementDialog
+        isOpen
+        kind="payment"
+        accountId={world.till.id}
+        onClose={onClose}
+      />,
+      { client: world.client }
+    );
+    await screen.findByText("Merkez kasa (TL)");
+    type(/^Tutar/, "5.000");
+    click(s.movement.save);
+    expect(await screen.findByText(new RegExp(s.common.askAgain))).toBeTruthy();
+    // Another amount is another question.
+    type(/^Tutar/, "6.000");
+    click(s.movement.save);
+    expect(await screen.findByText(/6\.000/)).toBeTruthy();
+    expect(world.service.movements().total).toBe(before);
+    click(s.movement.save);
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(world.service.getAccount(world.till.id).balance).toBeLessThan(0);
+  });
+
   test("a refusal of the service is shown on the form; no account at all is said", async () => {
     const world = screenWorld();
     mount(
@@ -372,7 +401,7 @@ describe("the movement dialog", () => {
     await screen.findByText("Merkez kasa (TL)");
     type(/^Tutar/, "5.000");
     click(s.movement.save);
-    expect(await screen.findByText(/yeterli bakiye yok/)).toBeTruthy();
+    expect(await screen.findByText(/hesap eksiye düşer/)).toBeTruthy();
     const empty = screenWorld();
     const none = { ...empty.client, listAccounts: () => Promise.resolve([]) };
     mount(<MovementDialog isOpen kind="income" onClose={() => undefined} />, {

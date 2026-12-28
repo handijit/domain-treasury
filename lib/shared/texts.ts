@@ -124,7 +124,14 @@ const TREASURY_TEXTS = {
     DUPLICATE_CODE:
       "“{code}” kodu başka bir hesapta kullanılıyor. Başka bir kod yazın.",
     INSUFFICIENT_BALANCE:
-      "“{name}” hesabında yeterli bakiye yok (bakiye {balance}). Tutarı düşürün ya da hesabın eksiye düşmesine izin verin.",
+      "“{name}” hesabında {balance} var, {needed} çıkıyor; hesap eksiye düşer. Yine de kaydedilsin mi?",
+    OVER_DEBT:
+      "Borcu {debt}, alınan para {over} fazla. Fazlası alacağı olarak yazılsın mı?",
+    LARGE_DIFFERENCE:
+      "Saydığınız para kasada olması gerekenden {difference} farklı. Yine de kapatılsın mı?",
+    FUTURE_DATE:
+      "Bu tarih henüz gelmedi. Bugünün ya da geçmiş bir günün tarihini seçin.",
+    REFUND_TOO_MUCH: "En çok {refundable} geri verebilirsiniz.",
     CURRENCY_MISMATCH:
       "Para birimleri uyuşmuyor: işlem {expected}, hesap {actual}. Aynı para birimindeki bir hesap seçin.",
     RATE_REQUIRED: "{currency} işlemi için kur girin.",
@@ -147,6 +154,11 @@ const TREASURY_TEXTS = {
     SESSION_NOT_FOUND:
       "Kasa günü bulunamadı. Listeyi yenileyip yeniden deneyin.",
     SESSION_NOT_OPEN: "Bu kasanın gün sonu zaten yapılmış.",
+    SESSION_NOT_CLOSED:
+      "Bu günün gün sonu yapılmamış; geri alınacak kapanış yok.",
+    SESSION_NOT_LAST: "Yalnız son yapılan gün sonu geri alınabilir.",
+    HANDOVER_COUNTED:
+      "Bu gün sonunda teslim edilen para öteki kasanın gün sonunda sayılmış. Önce o kasanın gün sonunu geri alın.",
     SESSION_CHANGED:
       "Siz sayarken kasaya hareket girildi; kasada {expected} olması gerekiyor. Sayımı denetleyip yeniden kapatın.",
     OPENING_NOTE_REQUIRED:
@@ -484,6 +496,7 @@ const TREASURY_TEXTS = {
       handoverAccount: "Sayılan parayı teslim et",
       keepInTill: "Kasada kalsın",
       handover: "Kasa teslimi",
+      reopened: "Gün sonu geri alındı",
       close: "Kasayı kapat",
       closed: "Kasa kapandı.",
       print: "Tutanağı yazdır",
@@ -567,6 +580,7 @@ const TREASURY_TEXTS = {
     common: {
       failed:
         "İşlem tamamlanamadı. Yeniden deneyin; sürerse Ayarlar > Tanılama'dan destek paketini paylaşın.",
+      askAgain: "Evet ise düğmeye yeniden basın.",
       loading: "Yükleniyor…",
       retry: "Yeniden dene",
       close: "Kapat",

@@ -13,7 +13,7 @@ import { NUMBERED_KINDS } from "@handijitcom/domain-treasury";
 
 import type { Context } from "./context";
 import { SOURCE } from "./context";
-import { isCorrection, movementState, undoOf } from "./undo";
+import { isCorrection, movementState, undoDay, undoOf } from "./undo";
 
 /** How money leaves an account of each kind when it is not the receipt's own. */
 const METHOD_OF: Partial<Record<AccountKind, PaymentMethod>> = {
@@ -21,6 +21,19 @@ const METHOD_OF: Partial<Record<AccountKind, PaymentMethod>> = {
   bank: "wire_transfer",
   pos: "card",
 };
+
+/** The bank a card receipt was paid out to; none when the commission took all of it. */
+const payoutBank = (
+  context: Context,
+  original: Movement
+): TreasuryAccountId | null =>
+  original.settlementId === null
+    ? null
+    : (context.get<{ account_id: TreasuryAccountId }>(
+        `SELECT account_id FROM treasury_movement
+         WHERE group_id = ? AND kind = 'pos_settlement' AND amount > 0`,
+        original.settlementId
+      )?.account_id ?? null);
 
 /** What `takeBack` takes from the other parts of the service. */
 type TakeBackHelpers = Pick<TreasuryApi, "reverseMovement" | "openSession"> & {
@@ -52,16 +65,6 @@ const createTakeBack = (
 
   const openTill = createTillOpener(context, openSession);
 
-  /** The bank a card receipt was paid out to; none when the commission took all of it. */
-  const payoutBank = (original: Movement): TreasuryAccountId | null =>
-    original.settlementId === null
-      ? null
-      : (context.get<{ account_id: TreasuryAccountId }>(
-          `SELECT account_id FROM treasury_movement
-           WHERE group_id = ? AND kind = 'pos_settlement' AND amount > 0`,
-          original.settlementId
-        )?.account_id ?? null);
-
   const takeBack = (id: MovementId, input: TakeBackInput = {}): Movement[] =>
     tx(() => {
       const original = context.movement(id);
@@ -75,7 +78,7 @@ const createTakeBack = (
         if (isCorrection(original)) fail("TAKE_BACK_FINAL");
         fail(state.isDayClosed ? "SESSION_CLOSED" : "NOT_REVERSIBLE");
       }
-      const date = input.date ?? context.today();
+      const date = input.date ?? undoDay(context, original);
       if (!isCalendarDate(date) || date < original.date)
         invalid({ date: texts.validation.invalidDate });
       const reason = reasonOf(input.reason);
@@ -84,7 +87,7 @@ const createTakeBack = (
         return reverseMovement(id, { date, reason });
       }
       const target = context.activeAccount(
-        isElsewhere ? accountId : (payoutBank(original) ?? accountId)
+        isElsewhere ? accountId : (payoutBank(context, original) ?? accountId)
       );
       if (target.currency !== original.currency)
         fail("CURRENCY_MISMATCH", {
@@ -127,6 +130,7 @@ const createTakeBack = (
         vatAmount: original.vatAmount,
         documentRefType: SOURCE.movement,
         documentRefId: original.id,
+        skipBalanceCheck: true,
       });
       context.emit({
         type: "treasury.movement_taken_back",
@@ -139,4 +143,4 @@ const createTakeBack = (
   return { takeBack };
 };
 
-export { createTakeBack, createTillOpener };
+export { createTakeBack, createTillOpener, METHOD_OF, payoutBank };

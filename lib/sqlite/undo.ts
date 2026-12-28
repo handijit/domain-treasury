@@ -30,8 +30,28 @@ const NOT_REVERSIBLE: ReadonlySet<string> = new Set([
 /** The receipts a refund takes back. */
 const REFUNDED: ReadonlySet<string> = new Set(["collection", "down_payment"]);
 
-/** The kinds that post to a party and have no counterpart document of their own. */
-const PARTY_OUT: ReadonlySet<string> = new Set(["payment", "refund"]);
+/** What a refund of part of a receipt names the receipt by (`refundParty`). */
+const REFUND_OF = "treasury.refund_of";
+
+/** The day a movement is taken back on unless one is given: never before its own. */
+const undoDay = (context: Context, movement: Movement): string => {
+  const today = context.today();
+  return today < movement.date ? movement.date : today;
+};
+
+/** What of a receipt was given back by standing refunds, in its account's currency. */
+const refundedOf = (context: Context, id: MovementId): number =>
+  (
+    context.get<{ total: number }>(
+      `SELECT COALESCE(SUM(-amount), 0) AS total FROM treasury_movement
+       WHERE document_ref_type = '${REFUND_OF}' AND document_ref_id = ?`,
+      id
+    ) as { total: number }
+  ).total;
+
+/** Whether part of a receipt was given back: the rest goes back the same way, never the whole. */
+const isPartlyRefunded = (context: Context, id: MovementId): boolean =>
+  refundedOf(context, id) > 0;
 
 /** The live correction of movement `m`: a refund or an adjustment `takeBack` wrote for it. */
 const TAKEN_BACK_SQL = `(SELECT r.id FROM treasury_movement r
@@ -76,14 +96,14 @@ const undoOf = (
     movement.chequeId !== null ||
     takenBackBy !== null ||
     isCorrection(movement) ||
+    (REFUNDED.has(movement.kind) && isPartlyRefunded(context, movement.id)) ||
     NOT_REVERSIBLE.has(movement.kind)
   )
     return null;
   if (!isDayClosed && !isElsewhere && movement.settlementId === null)
     return "reversal";
   if (REFUNDED.has(movement.kind)) return "refund";
-  return context.kinds.get(movement.kind)?.manual === true &&
-    !PARTY_OUT.has(movement.kind)
+  return context.kinds.get(movement.kind)?.manual === true
     ? "adjustment"
     : null;
 };
@@ -91,8 +111,12 @@ const undoOf = (
 export {
   DAY_CLOSED_SQL,
   isCorrection,
+  isPartlyRefunded,
   movementState,
   NOT_REVERSIBLE,
+  REFUND_OF,
+  refundedOf,
   TAKEN_BACK_SQL,
+  undoDay,
   undoOf,
 };

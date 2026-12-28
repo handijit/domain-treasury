@@ -12,7 +12,7 @@ export type {
   DayTillsInput,
   TillToCount,
 } from "./sqlite/account-for";
-export type { TreasuryServiceOptions } from "./sqlite/context";
+export type { TreasuryAsks, TreasuryServiceOptions } from "./sqlite/context";
 export {
   migrateTreasurySchema,
   TREASURY_MODULE,

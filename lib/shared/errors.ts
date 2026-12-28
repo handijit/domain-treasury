@@ -22,7 +22,8 @@ import type { TreasuryTexts } from "./texts";
  * - `BLOCKED`: something stands on the record (a balance not at zero, a balance too low).
  * - `PERIOD_LOCKED`: the cash register was closed on that day.
  *
- * `details.reason` names the refusal (`TreasuryRefusal`). A stale `version` and a deleted row
+ * `details.reason` names the refusal (`TreasuryRefusal`). A refusal with `details.accept` is a
+ * question, its `message`: the same input again with that word in `accept` is a yes. A stale `version` and a deleted row
  * come through as `@handijitcom/data`'s `VERSION_CONFLICT` and `DELETED`.
  */
 type TreasuryErrorCode =
@@ -77,6 +78,9 @@ const TREASURY_REFUSAL_CODES: Readonly<
   TAKE_BACK_FINAL: "WRONG_STATUS",
   SESSION_CLOSED: "WRONG_STATUS",
   SESSION_NOT_OPEN: "WRONG_STATUS",
+  SESSION_NOT_CLOSED: "WRONG_STATUS",
+  SESSION_NOT_LAST: "WRONG_STATUS",
+  HANDOVER_COUNTED: "WRONG_STATUS",
   TRANSITION_NOT_ALLOWED: "WRONG_STATUS",
   NOT_PENDING: "WRONG_STATUS",
   NO_RECEIPT: "WRONG_STATUS",
@@ -85,6 +89,8 @@ const TREASURY_REFUSAL_CODES: Readonly<
   DEPOSIT_CLOSED: "WRONG_STATUS",
   DEPOSIT_EVENT_NOT_REVERSIBLE: "WRONG_STATUS",
   INSUFFICIENT_BALANCE: "BLOCKED",
+  OVER_DEBT: "BLOCKED",
+  LARGE_DIFFERENCE: "BLOCKED",
   BALANCE_NOT_ZERO: "BLOCKED",
   DAY_CLOSED: "PERIOD_LOCKED",
 });

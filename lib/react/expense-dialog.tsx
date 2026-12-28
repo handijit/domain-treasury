@@ -16,6 +16,7 @@ import type { ReactElement } from "react";
 
 import { Choice, DateInput, TextInput, usePortSubmit } from "./fields";
 import { useTreasuryTexts } from "./provider";
+import { useAccept } from "./use-accept";
 
 /** What the dialog saves. */
 type ExpenseInput = {
@@ -32,6 +33,8 @@ type ExpenseInput = {
   vatRate?: Pct2 | null;
   /** The lira rate of a foreign account's currency; left out for a lira account. */
   rate?: Rate6;
+  /** The questions the user said yes to (an account going below zero); left out for none. */
+  accept?: readonly string[];
 };
 
 /** What the dialog asks of the program. */
@@ -72,6 +75,7 @@ const ExpenseDialog = ({
   const texts = useTreasuryTexts();
   const t = texts.screens[kind];
   const submit = usePortSubmit();
+  const ask = useAccept();
   const [date, setDate] = useState(today);
   const [amount, setAmount] = useState<number | null>(null);
   const [accountId, setAccountId] = useState<string | null>(
@@ -99,19 +103,20 @@ const ExpenseDialog = ({
       submit.refuse(found);
       return;
     }
+    const input: ExpenseInput = {
+      accountId: accountId as string,
+      amount: amount as Kurus,
+      date,
+      categoryId,
+      description: description.trim() || null,
+      documentRef: documentRef.trim() || null,
+      ...(isForeign ? { rate: rate as Rate6 } : {}),
+      ...(vatRates === undefined
+        ? {}
+        : { vatRate: vatRate === NO_VAT ? null : (Number(vatRate) as Pct2) }),
+    };
     const isSaved = await submit.run(async () => {
-      await port.save({
-        accountId: accountId as string,
-        amount: amount as Kurus,
-        date,
-        categoryId,
-        description: description.trim() || null,
-        documentRef: documentRef.trim() || null,
-        ...(isForeign ? { rate: rate as Rate6 } : {}),
-        ...(vatRates === undefined
-          ? {}
-          : { vatRate: vatRate === NO_VAT ? null : (Number(vatRate) as Pct2) }),
-      });
+      await ask(input, (yes) => port.save({ ...input, ...yes }));
       return true;
     });
     if (isSaved === true) onSaved();

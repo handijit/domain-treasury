@@ -185,9 +185,13 @@ describe("taking a movement back", () => {
       service.incomeExpense({ from: "2026-11-01", to: "2026-11-30" })
         .totalExpense
     ).toBe(0);
-    // A payment to a party has no such counterpart: the closed day stands.
-    expect(listed(world, payment.id).undo).toBeNull();
-    expect(reasonOf(() => service.takeBack(payment.id))).toBe("SESSION_CLOSED");
+    // A payment of the closed day comes back the same way.
+    expect(listed(world, payment.id).undo).toBe("adjustment");
+    expect(service.takeBack(payment.id)[0]).toMatchObject({
+      kind: "adjustment",
+      amount: tl(5),
+      date: "2026-11-13",
+    });
   });
 
   test("a card receipt paid out is refunded from the bank it went to; one the commission took whole from the POS", () => {

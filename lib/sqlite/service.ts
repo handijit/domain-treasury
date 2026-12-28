@@ -31,6 +31,7 @@ import { createMoneyBack } from "./money-back";
 import { createMovementList } from "./movement-list";
 import { createMovements } from "./movements";
 import { createPartyMerge } from "./party-merge";
+import { createPartyRefund } from "./party-refund";
 import { createReceiptBooks } from "./receipt-books";
 import type { RemovePartyMoneyInput } from "./removal";
 import { createPartyMoneyRemoval } from "./removal";
@@ -107,24 +108,34 @@ const createTreasuryService = (
     assertPrinted: books.assertPrinted,
     reasonRequired: options.requireReversalReason === true,
   });
-  const sessions = createSessions(context, movements.api.transfer);
+  const sessions = createSessions(context, {
+    transfer: movements.api.transfer,
+    reverseLegs: movements.reverseLegs,
+  });
   const undo = {
     reverseLegs: movements.reverseLegs,
     reasonOf: movements.reasonOf,
   };
+  const openTill = createTillOpener(context, sessions.openSession);
   const moneyBack = createMoneyBack(context, {
-    openTill: createTillOpener(context, sessions.openSession),
+    openTill,
     reverseLegs: movements.reverseLegs,
+  });
+  const takeBack = createTakeBack(context, {
+    reverseMovement: movements.api.reverseMovement,
+    openSession: sessions.openSession,
+    legsOf: movements.legsOf,
+    reasonOf: movements.reasonOf,
   });
   const api: TreasuryApi = {
     ...createAccounts(context, movements.api),
     ...movements.api,
     ...createMovementList(context),
-    ...createTakeBack(context, {
-      reverseMovement: movements.api.reverseMovement,
-      openSession: sessions.openSession,
-      legsOf: movements.legsOf,
-      reasonOf: movements.reasonOf,
+    ...takeBack,
+    ...createPartyRefund(context, {
+      ...takeBack,
+      recordMovement: movements.api.recordMovement,
+      openTill,
     }),
     ...createCheques(context, { moneyBack, reasonOf: movements.reasonOf }),
     ...sessions,

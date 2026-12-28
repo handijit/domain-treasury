@@ -144,9 +144,17 @@ party.ledger.balance(ali).balance; // -50000: the customer has 500,00 TL with us
   at the `rate` given.
 - **Taking back** (`takeBack`): a movement of an open day by its counter-lines; a receipt or a down
   payment of a closed day (or a card receipt already paid out to the bank) by a numbered refund
-  today, income and expense by an adjustment, each linked to what it takes back. A payment of a
-  closed day is not taken back, and what `takeBack` wrote is final. `movements` says of each row
+  today, income, expense and a payment by an adjustment, each linked to what it takes back. An
+  account's balance never stops it, and what `takeBack` wrote is final. `movements` says of each row
   which of these applies (`undo`).
+- **A closed day opened again** (`reopenSession`): an account's last one; its difference and handover are
+  taken back, what was written since is that day's, and a day opened after it goes.
+- **Money given back to a party** (`refundParty`): never more than it is owed, out of the accounts its
+  receipts came into, the newest first (a card receipt from the device, or from the bank once paid out).
+- **A question** is a refusal with `details.accept`: its `message` asks, and the same input with that word in
+  `accept` is the yes. An account going below zero (`INSUFFICIENT_BALANCE`) always asks; with `ask`,
+  a receipt above the debt (`overDebt`) and a large difference at the day end (`largeDifference`) ask too, and a
+  day that has not come is refused (`futureDate`).
 - **A bank statement's line** (`setStatementLine`): a movement written before the statement came,
   or through the party's ledger, is said to be that line; `null` parts them.
 - **Cheques and notes** move by `CHEQUE_TRANSITIONS`; each step is a batch (bordro) with its
@@ -188,7 +196,7 @@ const source = `SELECT m.date, m.amount FROM treasury_movement m
 `createTreasuryService(data, options)` gives the `TreasuryApi`, `cashBridge`, `accountFor`,
 `defaultAccount` (the same account, nothing made or opened), `dayTills`, `movePartyAccount` and `removePartyMoney`; `accountRecord(treasury, options)` serves the accounts to the engine. Options:
 `ledger` (domain-party's `LedgerService`, or a function giving it), `timeZone`,
-`extraMovementKinds`, `texts` (the program's words), `requireReversalReason`, `depositPartyKind`, `onEvent` (called inside the
+`extraMovementKinds`, `texts` (the program's words), `requireReversalReason`, `depositPartyKind`, `ask`, `onEvent` (called inside the
 transaction; a throw undoes the write). `migrateTreasurySchema(db)`, `TREASURY_MODULE`,
 `TREASURY_TABLES`, `TREASURY_SCHEMA_SQL`.
 
@@ -266,7 +274,9 @@ instead of the client, so a program answers them from its own routes:
     // it), what the devices should report (Z raporu, cards), where its cash may be handed over to.
     read: () => api.dayEnd(),
     open: (accountIds) => api.openDays(accountIds), // `openSession` for each, on the button's press
-    close: (counts) => api.closeDays(counts), // `closeSessions`, with today's date and `expected`
+    // `closeSessions`, with today's date and `expected`; `yes` (`{ accept }`) goes into every input.
+    close: (counts, yes) =>
+      api.closeDays(counts.map((count) => ({ ...count, ...yes }))),
     print: (sessionIds) => api.printDays(sessionIds),
   }}
   extraSteps={[tablesStep]} // the program's own sections after the counts, before the reasons

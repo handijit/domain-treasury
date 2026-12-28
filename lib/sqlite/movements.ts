@@ -35,7 +35,13 @@ import { SOURCE } from "./context";
 import type { PrintedNumber } from "./receipt-books";
 import type { MovementRow } from "./rows";
 import { MOVEMENT_COLUMNS, toMovement } from "./rows";
-import { isCorrection, movementState, NOT_REVERSIBLE } from "./undo";
+import {
+  isCorrection,
+  isPartlyRefunded,
+  movementState,
+  NOT_REVERSIBLE,
+  undoDay,
+} from "./undo";
 
 /** The kinds that post to the party ledger, and how (data contract §7.2). */
 const PARTY_POSTING = {
@@ -173,6 +179,7 @@ const createMovements = (
         vatAmount: leg.vatAmount,
         documentRefType: leg.documentRefType,
         documentRefId: leg.documentRefId,
+        skipBalanceCheck: true,
       });
       context.stores.movement.link(leg.id, "reversed_by", reversal.id);
       context.emit({
@@ -191,6 +198,7 @@ const createMovements = (
       if (!kind.manual)
         fail("KIND_NOT_MANUAL", { kind: context.kindLabel(kind.id) });
       invalid(validateMovementInput(input, kind.sign === "any", texts));
+      context.assertNotFuture(input.date);
       const posting = PARTY_POSTING[kind.id as keyof typeof PARTY_POSTING] as
         (typeof PARTY_POSTING)[keyof typeof PARTY_POSTING] | undefined;
       const partyAccountId = input.partyAccountId ?? null;
@@ -250,6 +258,9 @@ const createMovements = (
           // Receipts and payments are numbered: the ledger shows the makbuz number.
           reference: number as string,
           description,
+          ...(kind.id === "collection"
+            ? { acceptOverDebt: input.accept ?? [] }
+            : {}),
         });
         partyMovementId = posted.movement.id;
         partyName = posted.account.name;
@@ -282,6 +293,7 @@ const createMovements = (
         documentRefType: input.documentRefType ?? null,
         documentRefId: input.documentRefId ?? null,
         statementLineId: input.statementLineId ?? null,
+        accept: input.accept,
         ...printed,
       });
       context.emit(
@@ -315,6 +327,7 @@ const createMovements = (
   const transfer = (input: TransferInput): Movement[] =>
     tx(() => {
       invalid(validateTransferInput(input, texts));
+      context.assertNotFuture(input.date);
       if (input.fromAccountId === input.toAccountId) fail("SAME_ACCOUNT");
       const from = context.activeAccount(input.fromAccountId);
       const to = context.activeAccount(input.toAccountId);
@@ -372,6 +385,7 @@ const createMovements = (
         rateDate,
         groupId,
         description,
+        accept: input.accept,
       });
       const incoming = context.insertMovement({
         accountId: to.id,
@@ -416,11 +430,12 @@ const createMovements = (
         original.reversalOf !== null ||
         original.chequeId !== null ||
         original.settlementId !== null ||
+        isPartlyRefunded(context, original.id) ||
         NOT_REVERSIBLE.has(original.kind)
       ) {
         fail("NOT_REVERSIBLE");
       }
-      const date = input.date ?? context.today();
+      const date = input.date ?? undoDay(context, original);
       if (!isCalendarDate(date) || date < original.date) {
         invalid({ date: texts.validation.invalidDate });
       }
@@ -568,4 +583,4 @@ const createMovements = (
 };
 
 export { createMovements };
-export type { MovementHelpers };
+export type { MovementHelpers, MovementsPart };

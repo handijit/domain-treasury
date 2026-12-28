@@ -48,8 +48,11 @@ const createCashBridge = (
 ): CashBridge => {
   const { fail } = context;
 
-  const record = (entry: CashEntry): CashRecord =>
+  const record = (
+    entry: CashEntry & { readonly accept?: readonly string[] }
+  ): CashRecord =>
     context.tx(() => {
+      context.assertNotFuture(entry.date);
       if (!isId(entry.cashAccountId)) fail("ACCOUNT_NOT_FOUND");
       const account = context.activeAccount(
         entry.cashAccountId as TreasuryAccountId
@@ -93,6 +96,9 @@ const createCashBridge = (
         sourceId: id,
         reference: entry.reference === "" ? number : entry.reference,
         description: entry.description === "" ? null : entry.description,
+        ...(kind === "collection"
+          ? { acceptOverDebt: entry.accept ?? [] }
+          : {}),
       });
       const signed = entry.direction === "in" ? cash.amount : -cash.amount;
       const movement = context.insertMovement({
@@ -113,6 +119,7 @@ const createCashBridge = (
         partyMovementId: posted.movement.id,
         documentRef: entry.reference === "" ? null : entry.reference,
         description: entry.description === "" ? null : entry.description,
+        accept: entry.accept,
       });
       context.emit({
         type:

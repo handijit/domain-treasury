@@ -42,6 +42,7 @@ import type { ReactElement } from "react";
 
 import { Choice, TextInput } from "./fields";
 import { useTreasuryTexts } from "./provider";
+import { useAccept } from "./use-accept";
 
 /** How long the notice of a closed day offers its printout; its report prints it afterwards. */
 const PRINT_OFFER_MS = 10_000;
@@ -109,8 +110,14 @@ type CashClosePort = {
   read: () => Promise<CashCloseDay>;
   /** Opens the days of these tills at what they hold (`openSession` without a count), just before the close. */
   open: (accountIds: string[]) => Promise<unknown>;
-  /** Closes every till in one transaction (`closeSessions`). */
-  close: (counts: CashCloseCount[]) => Promise<unknown>;
+  /**
+   * Closes every till in one transaction (`closeSessions`). `yes` is spread into every
+   * input: its `accept` holds the questions the user said yes to (a large difference).
+   */
+  close: (
+    counts: CashCloseCount[],
+    yes?: { accept?: string[] }
+  ) => Promise<unknown>;
   /** Prints the closed days' reports; left out, printing is not offered. */
   print?: (sessionIds: SessionId[]) => unknown;
 };
@@ -686,6 +693,7 @@ const CashCloseWizard = ({
   const checked = useRef<readonly ShownTill[]>([]);
   /** The close was written: a second press neither reads nor writes. */
   const isClosed = useRef(false);
+  const ask = useAccept();
   // Whoever left while the close was being written stays where they went.
   const isOnScreen = useRef(false);
   useEffect(() => {
@@ -793,7 +801,9 @@ const CashCloseWizard = ({
       };
     });
     try {
-      await port.close(counts);
+      await ask(counts, (yes) =>
+        yes.accept === undefined ? port.close(counts) : port.close(counts, yes)
+      );
     } catch (cause) {
       const refusal = messageOf(cause, failed);
       // Money may have moved since the day was read: the figures shown are the ones refused.

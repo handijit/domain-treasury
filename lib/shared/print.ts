@@ -237,8 +237,8 @@ const sessionPrintData = (
     },
     account: account.name,
     currency: account.currency,
-    // The shift as people name it: its opening day ("12.11.2026"), never a piece of its id.
-    session: dayText(session.openingDate),
+    // The shift as people name it: the day it was closed for ("12.11.2026"), never a piece of its id.
+    session: dayText(session.closingDate ?? session.openingDate),
     openingDate: session.openingDate,
     openedAt: session.openedAt,
     closingDate: session.closingDate,
