@@ -354,7 +354,7 @@ ${field(p.number, "{{number}}", " hd-field--key")}
 ${field(p.date, "{{date | day}}")}
 {{#if printed}}${field(p.printedReceipt, "{{printed}}")}{{/if}}
 ${box("{{partyLabel}}", '<span class="hd-text">{{party | default:"–"}}</span>', " hd-field--2")}
-{{#if partyPhone}}${field(p.partyPhone, "{{partyPhone}}")}{{/if}}
+{{#if partyPhone}}${field(p.partyPhone, "{{partyPhone | phone}}")}{{/if}}
 {{#if purpose}}${field(p.purpose, '<span class="hd-text">{{purpose}}</span>', " hd-field--2")}{{/if}}
 {{#each about as record}}${box("{{record.label}}", '<span class="hd-text">{{record.value}}</span>')}{{/each}}
 ${field(p.amount, "{{amount | money:currency}}", " hd-field--accent")}
@@ -383,7 +383,7 @@ ${said(text(p.number), "{{number}}")}
 {{#if printed}}${said(text(p.printedReceipt), "{{printed}}")}{{/if}}
 ${said(text(p.date), "{{date | day}}")}
 ${said("{{partyLabel}}", '{{party | default:"–"}}')}
-{{#if partyPhone}}${said(text(p.partyPhone), "{{partyPhone}}")}{{/if}}
+{{#if partyPhone}}${said(text(p.partyPhone), "{{partyPhone | phone}}")}{{/if}}
 {{#if purpose}}${said(text(p.purpose), "{{purpose}}")}{{/if}}
 {{#each about as record}}${said("{{record.label}}", "{{record.value}}")}{{/each}}
 ${said(text(p.method), "{{method}}")}

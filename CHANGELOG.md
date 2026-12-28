@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A receipt prints the party's telephone the way it is read out (`0532 610 44 18`), not the way it is stored
+  (`+905326104418`), on the sheet and on the roll; a number that is not a Turkish one is printed as it was typed.
+
 ## [3.21.0] - 2026-12-28
 
 ### Added

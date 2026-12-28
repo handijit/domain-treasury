@@ -165,6 +165,13 @@ describe("printed through @handijitcom/doc-template", () => {
       for (const label of ["Ne için", "Telefon", "Plaka"])
         expect(bare).not.toContain(label);
       expect(page({})).toBe(bare);
+      // The card keeps "+90532…"; a paper is read by a person. A foreign number stays as it was typed.
+      const stored = page({ partyPhone: "+905321112233" });
+      expect(stored).toContain("0532 111 22 33");
+      expect(stored).not.toContain("+905321112233");
+      expect(page({ partyPhone: "+4917612345678" })).toContain(
+        "+4917612345678"
+      );
     }
   );
 
