@@ -614,6 +614,9 @@ const TREASURY_TEXTS = {
     date: "Tarih",
     receivedFrom: "Ödeyen",
     paidTo: "Alan",
+    partyPhone: "Telefon",
+    /** What the money is for, in the program's words. */
+    purpose: "Ne için",
     amount: "Tutar",
     amountInWords: "Yalnız",
     method: "Ödeme şekli",

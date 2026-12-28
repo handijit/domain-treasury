@@ -14,6 +14,7 @@ import type {
   StatementQuery,
   TreasuryAccountId,
 } from "../../lib/index";
+import { cpuMs } from "../support/cpu";
 import { setup, tl } from "../support/treasury";
 
 // What is asked of every day of years: the statement of an account and the cash flow add the lines
@@ -371,9 +372,9 @@ describe("every day at once", () => {
       };
       const taken = Object.entries(asked).map(([name, ask]) => {
         const times = Array.from({ length: 3 }, () => {
-          const start = performance.now();
+          const start = cpuMs();
           ask();
-          return performance.now() - start;
+          return cpuMs() - start;
         });
         return [name, Math.round(times.toSorted((a, b) => a - b)[1]!)] as const;
       });

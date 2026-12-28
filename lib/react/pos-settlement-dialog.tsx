@@ -12,7 +12,7 @@ import type {
   MovementId,
   PosPendingItem,
 } from "@handijitcom/domain-treasury";
-import { WriteButton } from "@handijitcom/app-kit/react";
+import { useAcceptQuestion, WriteButton } from "@handijitcom/app-kit/react";
 import { Button, Checkbox, Modal, UIVariant } from "@handijitcom/ui";
 import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
@@ -45,6 +45,7 @@ const PosSettlementDialog = ({
   const { client, texts, changed, today } = useTreasury();
   const t = texts.screens.pos;
   const submit = useSubmit();
+  const ask = useAcceptQuestion();
   const accounts = useLoad<Account[]>(
     () => client.listAccounts({}),
     "accounts"
@@ -93,15 +94,19 @@ const PosSettlementDialog = ({
       return;
     }
     const saved = await submit.run(() =>
-      client.settlePos({
-        posAccountId: target.id,
-        movementIds: chosen.map((item) => item.movementId),
-        date,
-        bankAccountId: bankId,
-        commission,
-      })
+      ask((yes) =>
+        client.settlePos({
+          posAccountId: target.id,
+          movementIds: chosen.map((item) => item.movementId),
+          date,
+          bankAccountId: bankId,
+          commission,
+          ...yes,
+        })
+      )
     );
-    if (saved === undefined) return;
+    // Undefined: a refusal said on the form. Null: "Düzelt".
+    if (saved == null) return;
     changed();
     onClose();
   };

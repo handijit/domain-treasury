@@ -372,6 +372,7 @@ const createDeposits = (
         description: note,
         sourceType: SOURCE.deposit,
         sourceId: depositId,
+        skipBalanceCheck: true,
         ...printed,
       });
       stores.deposit.insert({
@@ -511,6 +512,7 @@ const createDeposits = (
         description: note,
         sourceType: SOURCE.deposit,
         sourceId: deposit.id,
+        accept: input.accept,
       });
       const after = settle(
         deposit,

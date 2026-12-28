@@ -16,7 +16,7 @@ import {
   commonNextStatuses,
   findTransition,
 } from "@handijitcom/domain-treasury";
-import { WriteButton } from "@handijitcom/app-kit/react";
+import { useAcceptQuestion, WriteButton } from "@handijitcom/app-kit/react";
 import { Button, Modal, UIVariant } from "@handijitcom/ui";
 import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
@@ -55,6 +55,7 @@ const ChequeMoveDialog = ({
   const { client, texts, changed, base, today } = useTreasury();
   const t = texts.screens.chequeMove;
   const submit = useSubmit();
+  const ask = useAcceptQuestion();
   const accounts = useLoad<Account[]>(
     () => client.listAccounts({}),
     "accounts"
@@ -114,26 +115,30 @@ const ChequeMoveDialog = ({
       return;
     }
     const result = await submit.run(() =>
-      client.transitionCheques({
-        chequeIds: cheques.map((cheque) => cheque.id),
-        // Save is enabled only with a next status chosen.
-        to: to as ChequeStatus,
-        date,
-        accountId,
-        ...(transition?.needs === "party"
-          ? {
-              partyAccountId: party.id,
-              partyName: party.name,
-              partyTaxId: taxId,
-            }
-          : {}),
-        ...(partyRate === null ? {} : { partyRate }),
-        fee: feeAmount,
-        rate: chequeRate,
-        note,
-      })
+      ask((yes) =>
+        client.transitionCheques({
+          chequeIds: cheques.map((cheque) => cheque.id),
+          // Save is enabled only with a next status chosen.
+          to: to as ChequeStatus,
+          date,
+          accountId,
+          ...(transition?.needs === "party"
+            ? {
+                partyAccountId: party.id,
+                partyName: party.name,
+                partyTaxId: taxId,
+              }
+            : {}),
+          ...(partyRate === null ? {} : { partyRate }),
+          fee: feeAmount,
+          rate: chequeRate,
+          note,
+          ...yes,
+        })
+      )
     );
-    if (result === undefined) return;
+    // Undefined: a refusal said on the form. Null: "Düzelt".
+    if (result == null) return;
     changed();
     onSaved?.();
     onClose();

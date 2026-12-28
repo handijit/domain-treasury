@@ -10,7 +10,11 @@ import {
   TREASURY_TEXTS,
   treasuryTemplates,
 } from "../../lib/index";
-import type { ReceiptData, SessionSummary } from "../../lib/index";
+import type {
+  ReceiptData,
+  ReceiptPrintOptions,
+  SessionSummary,
+} from "../../lib/index";
 import { renderClosing, renderReceipt } from "../support/print";
 
 const company = {
@@ -128,6 +132,41 @@ describe("printed through @handijitcom/doc-template", () => {
       for (const [, value] of oneLine) expect(value).toMatch(/^[\d.,]+\s\S+$/);
     }
   });
+
+  // Guard: a receipt did not say what the money was for, nor how to reach who paid it.
+  test.each(["receipt", "receiptRoll"] as const)(
+    "says what it is for and whose it is on the %s, and nothing the program does not give",
+    (layout) => {
+      const page = (options: Partial<ReceiptPrintOptions>): string =>
+        renderDocument(
+          treasuryTemplates()[layout].source,
+          receiptPrintData(receipt, { company, ...options }),
+          { title: "Makbuz", stylesheet: "" }
+        ).html;
+      const full = page({
+        purpose: "Ocak aidatı · Papatya B 12",
+        partyPhone: "0532 111 22 33",
+        about: [
+          { label: "Plaka", value: "34 ABC 123" },
+          { label: "Araç", value: " " },
+        ],
+      });
+      for (const said of [
+        "Ne için",
+        "Ocak aidatı · Papatya B 12",
+        "Telefon",
+        "0532 111 22 33",
+        "Plaka",
+        "34 ABC 123",
+      ])
+        expect(full).toContain(said);
+      expect(full).not.toContain("Araç");
+      const bare = page({ purpose: " ", partyPhone: null });
+      for (const label of ["Ne için", "Telefon", "Plaka"])
+        expect(bare).not.toContain(label);
+      expect(page({})).toBe(bare);
+    }
+  );
 
   test("a foreign payment prints its rate and lira value, in figures only", () => {
     const data = receiptPrintData(

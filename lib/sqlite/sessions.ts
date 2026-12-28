@@ -409,6 +409,7 @@ const createSessions = (
         date: input.date,
         description:
           handover.description?.trim() || texts.screens.cashClose.handover,
+        ...(input.accept === undefined ? {} : { accept: input.accept }),
       });
       stores.session.update(id, sessionRow(id).version, {
         handover_account_id: target.id,

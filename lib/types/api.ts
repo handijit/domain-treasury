@@ -316,6 +316,8 @@ type PosSettlementInput = {
   /** The commission the bank kept; default the account's rate on the gross. */
   commission?: Kurus | null;
   description?: string | null;
+  /** The questions already answered with yes (`insufficient_balance`). */
+  accept?: readonly string[];
 };
 /** What a settlement wrote. */
 type PosSettlement = {
@@ -364,6 +366,8 @@ type ChequeTransitionInput = {
   /** On a dishonour: what the bank answers for of each cheque; ignored on another step. */
   bankLiability?: Kurus | null;
   note?: string | null;
+  /** The questions already answered with yes (`insufficient_balance`). */
+  accept?: readonly string[];
 };
 /** What a transition wrote. */
 type ChequeTransitionResult = {
@@ -764,6 +768,8 @@ type DepositRefundInput = {
   /** The party account currency's lira rate, when it differs from the account's. */
   partyRate?: Rate6;
   note?: string | null;
+  /** The questions already answered with yes (`insufficient_balance`). */
+  accept?: readonly string[];
 };
 /** Setting a deposit off against a claim (mahsup): no money moves. */
 type DepositOffsetInput = {

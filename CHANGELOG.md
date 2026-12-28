@@ -6,6 +6,19 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `receiptPrintData(data, { purpose, partyPhone, about })`: a receipt says what the money is for in one line ("Ne için":
+  "Ocak aidatı · Papatya B 12"), the party's telephone, and the records it is about, a box each, on the sheet and on the
+  80 mm roll. What the program does not give is not printed; a receipt printed before is printed again as it was.
+
+### Fixed
+
+- `refundDeposit`, `transitionCheques` (an own cheque paid) and `settlePos` take `accept`: they asked before an account
+  went below zero and could not be answered with yes. Their dialogs ask it as the others do; the day end's handover
+  passes the yes on too.
+- `settleExpected` never asks about the commission it keeps back: it comes out of the money that has just come in.
+
 ## [3.20.0] - 2026-12-28
 
 ### Added

@@ -329,10 +329,14 @@ const page = renderDocument(
   templates.receipt.source, // A5; `receiptRoll` for an 80 mm roll
   receiptPrintData(treasury.receiptData(kapora.id), {
     company: { name: "Han Ticaret" }, // the program's data_company
+    purpose: "34 TIB 45 · IE000002", // "Ne için"; not given, not printed
+    partyPhone: "0532 111 22 33",
   }),
   { title: "Makbuz", stylesheet: "" }
 );
 ```
+
+`about: [{ label, value }]` prints the records the receipt is about as boxes of their own instead of `purpose`.
 
 A receipt is kept as first printed; `receiptLiveData` is what is born afterwards, the stamp that it
 was cancelled or refunded, laid over it by `createOutputs` of `@handijitcom/doc-template` 1.5:
@@ -385,7 +389,7 @@ A refusal is a `TreasuryError` (data's `ServiceError`) with an ORTAK §10 `code`
 
 ## Bundle size
 
-Gzip, unminified ESM: about 24.1 kB pure, 58.7 kB `sqlite`, 23.4 kB `react`, 0.5 kB `testing`,
+Gzip, unminified ESM: about 24.1 kB pure, 58.9 kB `sqlite`, 23.6 kB `react`, 0.5 kB `testing`,
 0.7 kB stylesheet (`npm run size` holds each to a budget).
 
 ## Contributing

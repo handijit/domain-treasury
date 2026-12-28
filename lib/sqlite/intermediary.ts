@@ -589,6 +589,7 @@ const createIntermediary = (
             groupId: settlementId,
             description,
             statementLineId,
+            skipBalanceCheck: true,
           })
         );
       if (commission > 0)
@@ -602,6 +603,8 @@ const createIntermediary = (
             rateDate: input.rateDate ?? null,
             groupId: settlementId,
             description,
+            // Kept back from what has just come in, whatever the account held before.
+            skipBalanceCheck: true,
           })
         );
       // What arrived goes to the payouts in order; the last one takes any excess.

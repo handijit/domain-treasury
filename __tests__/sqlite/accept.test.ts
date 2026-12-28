@@ -65,6 +65,133 @@ describe("an account that would go below zero", () => {
     expect(service.getAccount(bank.id).balance).toBe(tl(1_200));
   });
 
+  // Guard: a deposit's return, a cheque paid and a POS payout asked and had no way to take the yes.
+  describe("every operation that asks takes the yes", () => {
+    type World = ReturnType<typeof withTill>;
+    type Yes = { accept?: readonly string[] };
+    const spend = (
+      { service }: World,
+      accountId: World["till"]["id"],
+      amount: number
+    ) =>
+      service.recordMovement({
+        accountId,
+        kind: "expense",
+        amount: tl(amount),
+        date: DAY,
+        category: "Yakıt",
+      });
+    /** Each empties the account first, and gives the operation that asks. */
+    const CASES: Readonly<
+      Record<string, (world: World) => (yes: Yes) => unknown>
+    > = {
+      recordMovement: ({ service, till }) => {
+        const input = {
+          accountId: till.id,
+          kind: "expense",
+          amount: tl(1_500),
+          date: DAY,
+        };
+        return (yes) => service.recordMovement({ ...input, ...yes });
+      },
+      transfer: ({ service, till }) => {
+        const bank = service.createAccount({ kind: "bank", name: "Ziraat" });
+        return (yes) =>
+          service.transfer({
+            fromAccountId: till.id,
+            toAccountId: bank.id,
+            amount: tl(1_500),
+            date: DAY,
+            ...yes,
+          });
+      },
+      refundDeposit: (world) => {
+        const { service, till, ali } = world;
+        const { deposit } = service.receiveDeposit({
+          kind: "deposit",
+          accountId: till.id,
+          amount: tl(500),
+          date: DAY,
+          partyAccountId: ali,
+        });
+        spend(world, till.id, 1_200);
+        return (yes) =>
+          service.refundDeposit(deposit.id, { date: DAY, ...yes });
+      },
+      transitionCheques: ({ service, till, supplier }) => {
+        const { cheques } = service.enterCheques({
+          direction: "issued",
+          date: DAY,
+          partyAccountId: supplier,
+          items: [
+            {
+              kind: "promissory_note",
+              serialNo: "S1",
+              dueDate: DAY,
+              amount: tl(1_500),
+            },
+          ],
+        });
+        return (yes) =>
+          service.transitionCheques({
+            chequeIds: cheques.map(({ id }) => id),
+            to: "paid",
+            date: DAY,
+            accountId: till.id,
+            ...yes,
+          });
+      },
+      // Counted above what the books say, the difference not written, and all of it handed over.
+      closeSession: ({ service, till }) => {
+        const safe = service.createAccount({ kind: "cash", name: "Ana kasa" });
+        const session = service.openSession({ accountId: till.id, date: DAY });
+        return (yes) =>
+          service.closeSession({
+            sessionId: session.id,
+            counted: tl(1_300),
+            date: DAY,
+            note: "Fazla",
+            postDifference: false,
+            handover: { accountId: safe.id },
+            ...yes,
+          });
+      },
+      settlePos: (world) => {
+        const { service } = world;
+        const bank = service.createAccount({ kind: "bank", name: "Ziraat" });
+        const pos = service.createAccount({
+          kind: "pos",
+          name: "POS",
+          settlementAccountId: bank.id,
+        });
+        const sale = service.recordMovement({
+          accountId: pos.id,
+          kind: "income",
+          amount: tl(100),
+          date: DAY,
+          method: "card",
+        });
+        spend(world, pos.id, 40);
+        return (yes) =>
+          service.settlePos({
+            posAccountId: pos.id,
+            movementIds: [sale.id],
+            date: DAY,
+            ...yes,
+          });
+      },
+    };
+
+    test.each(Object.entries(CASES))("%s", (_, prepare) => {
+      const run = prepare(withTill());
+      expect(refusalOf(() => run({})).details).toMatchObject({
+        reason: "INSUFFICIENT_BALANCE",
+        accept: "insufficient_balance",
+      });
+      expect(() => run({ accept: ["insufficient_balance"] })).not.toThrow();
+    });
+  });
+
   test("never stops a mistake from being taken back", () => {
     const { service, till, ali, balanceOf } = withTill({}, 0);
     const receipt = service.recordReceipt({

@@ -532,6 +532,36 @@ describe("expected payouts", () => {
     ).toEqual({ from: v.invalidDate, to: v.invalidDate });
   });
 
+  test("a payout into an account below zero is money in: its commission asks nothing", () => {
+    const { service, contract, bank } = withBank();
+    contract();
+    const { created } = service.generateExpected({
+      sourceType: "belge.document",
+      rows: [
+        {
+          sourceId: sale(1),
+          date: "2026-11-12",
+          gross: tl(1_000),
+          merchantNo: "123",
+        },
+      ],
+    });
+    service.recordMovement({
+      accountId: bank.id,
+      kind: "expense",
+      amount: tl(5_000),
+      date: "2026-11-12",
+      category: "Kira",
+      accept: ["insufficient_balance"],
+    });
+    service.settleExpected({
+      expectedIds: created.map(({ id }) => id),
+      amount: tl(982.07),
+      date: "2026-11-13",
+    });
+    expect(service.getAccount(bank.id).balance).toBe(tl(-4_017.93));
+  });
+
   test("a payout books its gross in and its commission out; short and excess arrivals are told apart", () => {
     const { service, contract, bank, events } = withBank();
     contract();

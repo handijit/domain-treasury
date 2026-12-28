@@ -68,9 +68,11 @@ export {
   treasuryTemplates,
 } from "./shared/print";
 export type {
+  PrintAbout,
   PrintCompany,
   ReceiptLiveData,
   ReceiptPrintData,
+  ReceiptPrintOptions,
   SessionPrintData,
   TreasuryLayout,
 } from "./shared/print";

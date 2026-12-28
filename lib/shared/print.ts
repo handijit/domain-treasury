@@ -23,6 +23,13 @@ const TREASURY_TEMPLATE_KEYS: Readonly<Record<TreasuryLayout, string>> =
 /** The business printed at the head of every document: `@handijitcom/document-theme`'s. */
 type PrintCompany = DocumentCompany;
 
+/** A record a receipt is about as a box names it: `{ label: "Plaka", value: "34 ABC 123" }`. */
+type PrintAbout = {
+  readonly label: string;
+  /** Empty when the record does not say: it is not printed. */
+  readonly value: string;
+};
+
 /** What a receipt's templates read (`receiptPrintData`). */
 type ReceiptPrintData = {
   company: PrintCompany;
@@ -40,6 +47,12 @@ type ReceiptPrintData = {
   /** "Ödeyen" on a receipt, "Alan" on a payment. */
   partyLabel: string;
   party: string;
+  /** The party's telephone, or empty. */
+  partyPhone: string;
+  /** What the money is for, in the program's words ("Ocak aidatı · Papatya B 12"), or empty. */
+  purpose: string;
+  /** The records it is about, those with a value only. */
+  about: PrintAbout[];
   amount: number;
   currency: string;
   /** True for a lira amount: only then is it written in words. */
@@ -113,6 +126,16 @@ type PrintDataOptions = {
   texts?: TreasuryTexts;
 };
 
+/** Options of a receipt's print data: what the ledger does not know and the program says. */
+type ReceiptPrintOptions = PrintDataOptions & {
+  /** The telephone of who paid or was paid; none prints nothing. */
+  partyPhone?: string | null;
+  /** One line of what the money is for ("34 TIB 45 · IE000002"); none prints nothing. */
+  purpose?: string;
+  /** The records it is about, a box each, in this order; one without a value is left out. */
+  about?: readonly PrintAbout[];
+};
+
 /** A calendar day as it is printed ("12.11.2026"). */
 const dayText = (day: string): string => day.split("-").reverse().join(".");
 
@@ -158,7 +181,13 @@ const receiptLiveData = (
  */
 const receiptPrintData = (
   data: ReceiptData,
-  { company, texts = TREASURY_TEXTS }: PrintDataOptions
+  {
+    company,
+    texts = TREASURY_TEXTS,
+    partyPhone = null,
+    purpose = "",
+    about = [],
+  }: ReceiptPrintOptions
 ): ReceiptPrintData => {
   const p = texts.print;
   const isCollection = data.kind === "collection";
@@ -175,6 +204,9 @@ const receiptPrintData = (
     date: data.date,
     partyLabel: isCollection ? p.receivedFrom : p.paidTo,
     party: data.partyName ?? "",
+    partyPhone: partyPhone?.trim() ?? "",
+    purpose: purpose.trim(),
+    about: about.filter(({ value }) => value.trim() !== ""),
     amount: data.amount,
     currency: data.currency,
     isLira: data.currency === "TRY",
@@ -322,6 +354,9 @@ ${field(p.number, "{{number}}", " hd-field--key")}
 ${field(p.date, "{{date | day}}")}
 {{#if printed}}${field(p.printedReceipt, "{{printed}}")}{{/if}}
 ${box("{{partyLabel}}", '<span class="hd-text">{{party | default:"–"}}</span>', " hd-field--2")}
+{{#if partyPhone}}${field(p.partyPhone, "{{partyPhone}}")}{{/if}}
+{{#if purpose}}${field(p.purpose, '<span class="hd-text">{{purpose}}</span>', " hd-field--2")}{{/if}}
+{{#each about as record}}${box("{{record.label}}", '<span class="hd-text">{{record.value}}</span>')}{{/each}}
 ${field(p.amount, "{{amount | money:currency}}", " hd-field--accent")}
 {{#unless isLira}}${field(p.rate, "{{rate | rate}}")}${field(p.baseAmount, "{{amountBase | money}}")}{{/unless}}
 ${field(p.method, "{{method}}")}
@@ -348,6 +383,9 @@ ${said(text(p.number), "{{number}}")}
 {{#if printed}}${said(text(p.printedReceipt), "{{printed}}")}{{/if}}
 ${said(text(p.date), "{{date | day}}")}
 ${said("{{partyLabel}}", '{{party | default:"–"}}')}
+{{#if partyPhone}}${said(text(p.partyPhone), "{{partyPhone}}")}{{/if}}
+{{#if purpose}}${said(text(p.purpose), "{{purpose}}")}{{/if}}
+{{#each about as record}}${said("{{record.label}}", "{{record.value}}")}{{/each}}
 ${said(text(p.method), "{{method}}")}
 {{#if documentRef}}${said(text(p.documentRef), "{{documentRef}}")}{{/if}}
 {{#each cheques as cheque}}${row("{{cheque.serialNo}} {{cheque.dueDate | day}}", "{{cheque.amount | money:cheque.currency}}")}{{/each}}
@@ -458,9 +496,11 @@ ${closingSigns}
 };
 
 export type {
+  PrintAbout,
   PrintCompany,
   ReceiptLiveData,
   ReceiptPrintData,
+  ReceiptPrintOptions,
   SessionPrintData,
   TreasuryLayout,
 };

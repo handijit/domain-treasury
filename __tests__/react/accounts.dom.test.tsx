@@ -562,4 +562,40 @@ describe("the POS payout dialog", () => {
       await screen.findByText(TREASURY_TEXTS.errors.INVALID_INPUT)
     ).toBeTruthy();
   });
+
+  test("a payout above what the POS holds is asked, and the yes writes it", async () => {
+    const world = screenWorld();
+    const { service, pos } = world;
+    for (const kind of ["income", "expense"] as const)
+      service.recordMovement({
+        accountId: pos.id,
+        kind,
+        amount: tl(kind === "income" ? 100 : 40),
+        date: "2026-11-12",
+        method: "card",
+      });
+    const onClose = vi.fn();
+    mount(
+      <PosSettlementDialog isOpen posAccountId={pos.id} onClose={onClose} />,
+      {
+        client: world.client,
+      }
+    );
+    await screen.findAllByRole("checkbox");
+    await choose(/^Hakedişin yattığı hesap/, "Ziraat");
+    click(s.pos.save);
+    await screen.findByText(/Yine de/);
+    click("Düzelt");
+    await waitFor(() => {
+      expect(screen.queryByText(/Yine de/)).toBeNull();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    click(s.pos.save);
+    await screen.findByText(/Yine de/);
+    click("Evet, yine de");
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(service.posPending(pos.id)).toEqual([]);
+  });
 });

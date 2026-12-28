@@ -107,6 +107,22 @@ type TreasuryServiceOptions = {
   ask?: TreasuryAsks;
 };
 
+/**
+ * What a line does about an account it would take below zero, said by every caller: a line that may
+ * ask (`insufficient_balance`) without a way to take the yes would leave "Evet, yine de" unheard.
+ */
+type BalanceAnswer =
+  | {
+      /** Money in, and what is a fact or a correction: a bank's charge, a mistake taken back. */
+      skipBalanceCheck: true;
+      accept?: never;
+    }
+  | {
+      skipBalanceCheck?: never;
+      /** The questions the caller's input answered with yes. */
+      accept: readonly string[] | undefined;
+    };
+
 /** A movement to write: the account's currency, rate and session are worked out here. */
 type NewMovement = {
   /** The id to give it (a party posting already names it as its source); default a new one. */
@@ -146,11 +162,7 @@ type NewMovement = {
   statementLineId?: string | null;
   printedSeries?: string | null;
   printedNo?: number | null;
-  /** A correction may take an account below zero: a count difference, a mistake taken back. */
-  skipBalanceCheck?: boolean;
-  /** The questions answered with yes (`insufficient_balance`). */
-  accept?: readonly string[] | undefined;
-};
+} & BalanceAnswer;
 
 /**
  * The payment methods version 1's `method` check cannot hold: stored as `other` with the

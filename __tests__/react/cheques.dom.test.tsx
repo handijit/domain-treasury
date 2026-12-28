@@ -356,6 +356,43 @@ describe("the cheque move dialog", () => {
     });
   });
 
+  test("an own cheque paid out of a short account is asked, and the yes pays it", async () => {
+    const world = screenWorld();
+    const { cheques } = world.service.enterCheques({
+      direction: "issued",
+      date: "2026-11-01",
+      partyAccountId: world.ali,
+      items: [
+        {
+          kind: "cheque",
+          serialNo: "K1",
+          dueDate: "2026-11-10",
+          amount: tl(90_000),
+        },
+      ],
+    });
+    const onSaved = vi.fn();
+    mount(
+      <ChequeMoveDialog
+        isOpen
+        cheques={cheques}
+        onClose={() => undefined}
+        onSaved={onSaved}
+      />,
+      { client: world.client }
+    );
+    await choose(/^Yeni durum/, TREASURY_TEXTS.chequeStatuses.paid);
+    await choose(/^Hesap/, /^Ziraat/);
+    click(s.chequeMove.save);
+    await screen.findByText(/Yine de/);
+    expect(onSaved).not.toHaveBeenCalled();
+    click("Evet, yine de");
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+    expect(world.service.getCheque(cheques[0]!.id).cheque.status).toBe("paid");
+  });
+
   test("collects a dollar cheque into a dollar till with the day's rate and the bank's charge", async () => {
     const world = screenWorld();
     const { cheques } = world.service.enterCheques({

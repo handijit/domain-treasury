@@ -548,6 +548,7 @@ const createCheques = (
             documentRef: row.serial_no,
             description: note,
             chequeId: row.id,
+            accept: input.accept,
           }).id;
         }
         let feeMovementId: MovementId | null = null;
