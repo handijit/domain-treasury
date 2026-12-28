@@ -336,7 +336,7 @@ describe("the day end on one screen", () => {
     expect(success.mock.calls[0]?.[1]).toBeUndefined();
   });
 
-  test("a large difference is asked; the button once more closes with the yes", async () => {
+  test("a large difference is asked: 'Düzelt' goes back to the count, 'Evet' closes", async () => {
     const world = screenWorld({ ask: { largeDifference: tl(500) } });
     const base = portOf(world, [{ id: world.till.id }]);
     const close = vi.fn(
@@ -356,8 +356,15 @@ describe("the day end on one screen", () => {
     type(COUNTED, "100");
     type(/^Fark nedeni/, "bankaya yattı");
     click(t.cashClose.close);
-    expect(await screen.findByText(new RegExp(t.common.askAgain))).toBeTruthy();
+    await screen.findByText(/Yine de kapatılsın mı/);
+    click("Düzelt");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText(COUNTED));
+    });
+    expect(world.service.currentSession(world.till.id)).not.toBeNull();
     click(t.cashClose.close);
+    await screen.findByText(/Yine de kapatılsın mı/);
+    click("Evet, yine de");
     await waitFor(() => {
       expect(world.service.currentSession(world.till.id)).toBeNull();
     });
@@ -367,7 +374,7 @@ describe("the day end on one screen", () => {
   });
 
   // An engine's page passes its own call, which throws app-kit's class, not data's.
-  test("a question a program's own call throws is asked, and the second press sends the yes", async () => {
+  test("a question a program's own call throws is asked too, and a till it does not name is the first one", async () => {
     const world = screenWorld();
     const base = portOf(world, [{ id: world.till.id }]);
     const sentence = "Sayım 900 TL eksik. Yine de kapatılsın mı?";
@@ -390,13 +397,9 @@ describe("the day end on one screen", () => {
     type(COUNTED, "100");
     type(/^Fark nedeni/, "bankaya yattı");
     click(t.cashClose.close);
-    expect(
-      await screen.findByText(
-        new RegExp(`${sentence.replaceAll("?", "\\?")} ${t.common.askAgain}`)
-      )
-    ).toBeTruthy();
+    await screen.findByText(sentence);
     expect(onDone).not.toHaveBeenCalled();
-    click(t.cashClose.close);
+    click("Evet, yine de");
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledTimes(1);
     });

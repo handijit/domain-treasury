@@ -1,5 +1,5 @@
 import { parseKurus, parseRate } from "@handijitcom/app-kit";
-import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { useAcceptQuestion, WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { FormRead } from "@handijitcom/app-kit/react";
 import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type { Kurus } from "@handijitcom/decimal";
@@ -24,7 +24,6 @@ import {
 import type { Submit } from "./fields";
 import { useTreasury, useTreasuryTexts } from "./provider";
 import { useLoad } from "./use-load";
-import { useAccept } from "./use-accept";
 
 /** What the dialog asks of a program that writes through operations of its own. */
 type TransferPort = { transfer: (input: TransferInput) => Promise<unknown> };
@@ -98,7 +97,7 @@ const TransferForm = ({
     to.currency !== BASE_CURRENCY;
   const errorOf = (field: string): string | undefined => submit.fields[field];
 
-  const ask = useAccept();
+  const ask = useAcceptQuestion();
 
   const save = async (): Promise<void> => {
     const found: FieldErrors = {};
@@ -132,10 +131,12 @@ const TransferForm = ({
       date: values.date,
       description: values.description,
     };
-    const isSaved = await submit.run(async () => {
-      await ask(input, (yes) => port.transfer({ ...input, ...yes }));
-      return true;
-    });
+    const isSaved = await submit.run(() =>
+      ask(async (yes) => {
+        await port.transfer({ ...input, ...yes });
+        return true;
+      })
+    );
     if (isSaved !== true) return;
     onClose();
   };
@@ -191,6 +192,7 @@ const TransferForm = ({
             isNumeric
             suffix={currencyLabelOf(from?.currency ?? BASE_CURRENCY)}
             testId="transfer-amount"
+            name="amount"
           />
           {differs && (
             <TextInput

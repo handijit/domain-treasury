@@ -134,7 +134,7 @@
     "handijit"
   ],
   "peerDependencies": {
-    "@handijitcom/app-kit": "^8.27.0",
+    "@handijitcom/app-kit": "^8.31.0",
     "@handijitcom/data": "^2.1.0",
     "@handijitcom/date": "^1.0.0",
     "@handijitcom/decimal": "^1.0.0",
@@ -170,7 +170,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@handijitcom/app-kit": "^8.27.0",
+    "@handijitcom/app-kit": "^8.31.0",
     "@handijitcom/config": "^1.10.0",
     "@handijitcom/data": "^2.6.1",
     "@handijitcom/date": "^1.0.0",

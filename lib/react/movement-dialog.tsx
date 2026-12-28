@@ -8,7 +8,7 @@ import type {
   PaymentMethod,
 } from "@handijitcom/domain-treasury";
 import { PAYMENT_METHODS } from "@handijitcom/domain-treasury";
-import { WriteButton } from "@handijitcom/app-kit/react";
+import { useAcceptQuestion, WriteButton } from "@handijitcom/app-kit/react";
 import { Button, Modal, UIVariant } from "@handijitcom/ui";
 import { currencyLabelOf } from "@handijitcom/tr-codes";
 import { useState } from "react";
@@ -27,7 +27,6 @@ import {
 import type { PartyValue } from "./provider";
 import { useTreasury } from "./provider";
 import { useLoad } from "./use-load";
-import { useAccept } from "./use-accept";
 
 /** The kinds a user records by hand in this dialog. */
 type ManualKind =
@@ -59,7 +58,7 @@ const MovementDialog = ({
   const { client, texts, changed, base, today } = useTreasury();
   const t = texts.screens.movement;
   const submit = useSubmit();
-  const ask = useAccept();
+  const ask = useAcceptQuestion();
   const accounts = useLoad<Account[]>(
     () => client.listAccounts({}),
     "accounts"
@@ -127,9 +126,10 @@ const MovementDialog = ({
       description: values.description,
     };
     const movement = await submit.run(() =>
-      ask(input, (yes) => client.recordMovement({ ...input, ...yes }))
+      ask((yes) => client.recordMovement({ ...input, ...yes }))
     );
-    if (movement === undefined) return;
+    // Null: the person went back to correct it.
+    if (movement == null) return;
     changed();
     onSaved?.(movement, shouldPrint);
     onClose();
@@ -203,6 +203,7 @@ const MovementDialog = ({
             isNumeric
             suffix={currencyLabelOf(account?.currency ?? base)}
             testId="movement-amount"
+            name="amount"
           />
           <DateInput
             label={t.date}

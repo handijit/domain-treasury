@@ -33,6 +33,7 @@ describe("an account that would go below zero", () => {
     expect(refusal.details).toMatchObject({
       reason: "INSUFFICIENT_BALANCE",
       accept: "insufficient_balance",
+      field: "amount",
       accountId: till.id,
       balance: tl(1_000),
       needed: tl(1_500),
@@ -194,6 +195,7 @@ describe("a receipt above the debt", () => {
     expect(refusal.details).toMatchObject({
       reason: "OVER_DEBT",
       accept: "over_debt",
+      field: "amount",
       debt: tl(300),
       over: tl(200),
     });
@@ -247,6 +249,8 @@ describe("a large difference at the day end", () => {
     expect(refusal.details).toMatchObject({
       reason: "LARGE_DIFFERENCE",
       accept: "large_difference",
+      field: "counted",
+      accountId: till.id,
       difference: tl(-500),
     });
     expect(

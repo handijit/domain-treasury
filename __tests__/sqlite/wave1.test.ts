@@ -146,7 +146,7 @@ describe("down payments, refunds and the new payment methods", () => {
     const company = { name: "Örnek Ltd." };
     expect(renderReceipt(data, company)).toContain("A 7");
     expect(renderReceipt(data, company, "receiptRoll")).toMatch(
-      /Matbu seri\/sıra<\/td><td class="num">A 7/
+      /Matbu seri\/sıra<\/td><td style="overflow-wrap: anywhere">A 7/
     );
     expect(
       renderReceipt({ ...data, movementKind: "aidat" }, company)

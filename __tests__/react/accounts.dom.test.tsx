@@ -358,7 +358,7 @@ describe("the movement dialog", () => {
     expect(world.balanceOf(john)).toBe(-tl(10));
   });
 
-  test("a till that would go below zero is asked; the same save once more is the yes", async () => {
+  test("a till that would go below zero is asked; 'Düzelt' goes back to the amount, 'Evet' writes it", async () => {
     const world = screenWorld();
     const onClose = vi.fn();
     const before = world.service.movements().total;
@@ -374,13 +374,20 @@ describe("the movement dialog", () => {
     await screen.findByText("Merkez kasa (TL)");
     type(/^Tutar/, "5.000");
     click(s.movement.save);
-    expect(await screen.findByText(new RegExp(s.common.askAgain))).toBeTruthy();
+    expect(await screen.findByText(/5\.000.*Yine de/)).toBeTruthy();
+    click("Düzelt");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByTestId("movement-amount")
+      );
+    });
+    expect(screen.queryByText(/Yine de/)).toBeNull();
     // Another amount is another question.
     type(/^Tutar/, "6.000");
     click(s.movement.save);
     expect(await screen.findByText(/6\.000/)).toBeTruthy();
     expect(world.service.movements().total).toBe(before);
-    click(s.movement.save);
+    click("Evet, yine de");
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });

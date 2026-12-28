@@ -115,6 +115,20 @@ describe("printed through @handijitcom/doc-template", () => {
     expect(roll).toContain("Kasım");
   });
 
+  test("a long title goes on to the next line, on the roll and the sheet; an amount never does", () => {
+    const partyName =
+      "Karadeniz Uluslararası Otomotiv Yedek Parça İnşaat Turizm Gıda Sanayi ve Dış Ticaret Limited Şirketi A.Ş.";
+    expect(partyName.length).toBeGreaterThanOrEqual(104);
+    for (const layout of ["receiptRoll", "receipt"] as const) {
+      const html = renderReceipt({ ...receipt, partyName }, company, layout);
+      expect(html).toContain(partyName);
+      // `num` keeps its cell on one line: nothing but amounts may have it.
+      const oneLine = [...html.matchAll(/<td class="num">([^<]*)<\/td>/g)];
+      expect(oneLine.length).toBeGreaterThan(0);
+      for (const [, value] of oneLine) expect(value).toMatch(/^[\d.,]+\s\S+$/);
+    }
+  });
+
   test("a foreign payment prints its rate and lira value, in figures only", () => {
     const data = receiptPrintData(
       {
@@ -306,13 +320,19 @@ test("the day end report prints the host's own lines", () => {
     treasuryTemplates().closing.source,
     sessionPrintData(summary, {
       company,
-      lines: [{ label: "Kart toplamı", amount: 12_300 }],
+      lines: [
+        { label: "Kart toplamı", amount: 12_300 },
+        { label: "Dağıtılan bahşiş", amount: 0 },
+      ],
     }),
     { title: "Gün sonu", stylesheet: "" }
   );
   expect(html).toContain(TREASURY_TEXTS.print.extraLines);
   expect(html).toContain("Kart toplamı");
   expect(html).toContain("123,00");
+  // Guard: what the day had nothing of read "0,00".
+  expect(html).not.toContain("Dağıtılan bahşiş");
+  expect(html).not.toContain(">0,00<");
   expect(renderClosing(summary, company)).not.toContain(
     TREASURY_TEXTS.print.extraLines
   );

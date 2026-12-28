@@ -1,6 +1,6 @@
 import type { DashboardTile, ReportDefinition } from "@handijitcom/report";
 
-import { PAYMENT_METHODS } from "./constants";
+import { MOVEMENT_KINDS, PAYMENT_METHODS } from "./constants";
 import { countedMovementSql, takesBackSql } from "./counted-sql";
 import { TREASURY_TEXTS } from "./texts";
 import type { TreasuryTexts } from "./texts";
@@ -47,27 +47,48 @@ const REPORT_KINDS = [
 
 const quoted = (text: string): string => `'${text.replaceAll("'", "''")}'`;
 
-/** A `CASE` that turns each value of `column` into its label; another value stays as it is. */
+/** A deposit's own money back: the deposit is not in the report, so neither is its return. */
+const DEPOSIT_KINDS = ["deposit_refund", "guarantee_refund"];
+
+/** The package's kinds that are no money paid out; a program's own kind says it by its sign. */
+const NOT_PAID_OUT = MOVEMENT_KINDS.filter(
+  ({ id, sign }) => sign !== "out" || DEPOSIT_KINDS.includes(id)
+).map(({ id }) => id);
+
+/** The kinds the package names that are paid out. */
+const PAID_OUT = MOVEMENT_KINDS.map(({ id }) => id).filter(
+  (id) => !NOT_PAID_OUT.includes(id)
+);
+
+/** A `CASE` that turns each value of `column` into its label; another value is `otherwise`. */
 const labelSql = (
   column: string,
-  labels: readonly (readonly [string, string])[]
+  labels: readonly (readonly [string, string])[],
+  otherwise = column
 ): string =>
   `CASE ${column} ${labels
     .map(([value, label]) => `WHEN ${quoted(value)} THEN ${quoted(label)}`)
-    .join(" ")} ELSE ${column} END`;
+    .join(" ")} ELSE ${otherwise} END`;
 
 /** The movements of these kinds, with the refunds and corrections that took one of them back. */
 const ofKinds = (kinds: readonly string[]): string => {
   const list = kinds.map(quoted).join(", ");
-  return `(m.kind IN (${list}) OR EXISTS (SELECT 1 FROM treasury_movement first
-          WHERE first.id = ${takesBackSql()} AND first.kind IN (${list})))`;
+  return `(m.kind IN (${list}) OR EXISTS (SELECT 1 FROM treasury_movement source
+          WHERE source.id = ${takesBackSql()} AND source.kind IN (${list})))`;
 };
+
+/** The money paid out, with what took one of these payments back (above zero, its own day). */
+const paidOutSql = (): string =>
+  `(CASE WHEN first.id IS NULL THEN m.kind NOT IN (${NOT_PAID_OUT.map(quoted).join(", ")}) AND m.amount < 0
+      ELSE first.kind NOT IN (${NOT_PAID_OUT.map(quoted).join(", ")}) AND first.amount < 0 END)`;
 
 /**
  * "Gün sonu kasa özeti" for `@handijitcom/report`: the collections, down payments and collected
- * cheques of the days asked about, by payment method. One taken back on a later day stays on its own
- * and is below zero on the day it was taken back (`countedMovementSql`). It opens on today, grouped
- * by day and method.
+ * cheques of the days asked about ("Tutar"), the money paid out beside them ("Çıkan": payments,
+ * expenses, refunds) and what is left ("Net"), by payment method. A transfer between two accounts
+ * is neither. A line taken back on a later day stays on its own and is below zero, in its own
+ * column, on the day it was taken back (`countedMovementSql`). It opens on today, grouped by day
+ * and method.
  */
 const cashDayReport = ({
   id,
@@ -83,13 +104,16 @@ const cashDayReport = ({
     (value) => [value, texts.methods[value]] as const
   );
   const kinds = [
-    ...[...REPORT_KINDS, "refund", "adjustment"].map((id) => ({ id })),
     ...extraKinds,
+    ...[...REPORT_KINDS, "adjustment", ...PAID_OUT].map((id) => ({ id })),
   ].map(
     ({ id: kind, label }: { id: string; label?: string }) =>
       [kind, label ?? texts.movementKinds[kind] ?? kind] as const
   );
   const counted = [...REPORT_KINDS, ...extraKinds.map((kind) => kind.id)];
+  const isIn = ofKinds(counted);
+  // A program's own kind of payment, which the report has no word for.
+  const payment = quoted(texts.movementKinds["payment"] ?? "payment");
   return {
     id,
     title: t.title,
@@ -99,13 +123,16 @@ const cashDayReport = ({
     ...(restricted === undefined ? {} : { restricted }),
     source: `SELECT m.id AS id, m.date AS day, acc.name AS till, ${method} AS method,
         ${labelSql(method, methods)} AS method_label,
-        ${labelSql("m.kind", kinds)} AS kind_label,
+        ${labelSql("m.kind", kinds, payment)} AS kind_label,
         COALESCE(m.party_name, '') AS account, COALESCE(pa.search, '') AS account_search,
-        m.amount AS amount, m.currency AS currency, 1 AS count
+        CASE WHEN ${isIn} THEN m.amount END AS amount,
+        CASE WHEN NOT ${isIn} THEN -m.amount END AS paid_out,
+        m.amount AS net, m.currency AS currency, CASE WHEN ${isIn} THEN 1 END AS count
       FROM treasury_movement m JOIN treasury_account acc ON acc.id = m.account_id
+      LEFT JOIN treasury_movement first ON first.id = ${takesBackSql()}
       LEFT JOIN party_account pa ON pa.id = m.party_account_id
       WHERE m.deleted_at IS NULL AND ${countedMovementSql()}
-        AND ${ofKinds(counted)}`,
+        AND (${isIn} OR ${paidOutSql()})`,
     rowKey: "id",
     columns: [
       { key: "day", label: t.day, kind: "date", sort: true, width: 12 },
@@ -125,6 +152,22 @@ const cashDayReport = ({
         currency: { field: "currency" },
         total: "sum",
         sort: true,
+        width: 16,
+      },
+      {
+        key: "paid_out",
+        label: t.paidOut,
+        kind: "money",
+        currency: { field: "currency" },
+        total: "sum",
+        width: 16,
+      },
+      {
+        key: "net",
+        label: t.net,
+        kind: "money",
+        currency: { field: "currency" },
+        total: "sum",
         width: 16,
       },
       { key: "count", label: t.count, kind: "integer", total: "sum", width: 8 },

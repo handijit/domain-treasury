@@ -33,6 +33,8 @@ type TextInputProps = {
   suffix?: string;
   hint?: string;
   testId?: string;
+  /** What a question of the service calls the box (`details.field`). */
+  name?: string;
 };
 
 /** A labelled text input with its error under it. */
@@ -46,6 +48,7 @@ const TextInput = ({
   suffix,
   hint,
   testId,
+  name,
 }: TextInputProps): ReactElement => (
   <Field
     label={label}
@@ -57,6 +60,7 @@ const TextInput = ({
     {(props) => (
       <Input
         {...props}
+        name={name}
         value={value}
         inputMode={isNumeric ? "decimal" : undefined}
         className={isNumeric ? "hd-treasury-numeric" : undefined}

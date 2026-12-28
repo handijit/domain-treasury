@@ -34,7 +34,7 @@ const world = () => {
     );
     return [...reading.pages()]
       .flat()
-      .map(({ values }) => [values["kind_label"], values["amount"]]);
+      .map(({ values }) => [values["kind_label"], values["net"]]);
   };
   const closeTill = (date: string): void => {
     const session = service.currentSession(till.id)!;
@@ -87,10 +87,12 @@ describe("what was taken back", () => {
     expect(flowOf(NEXT)).toEqual([tl(30), tl(105)]);
     expect(reportOf(DAY).sort()).toEqual([
       ["Bahşiş", tl(5)],
+      ["Gider", tl(-30)],
       ["Tahsilat", tl(100)],
     ]);
     expect(reportOf(NEXT).sort()).toEqual([
       ["Bahşiş", tl(-5)],
+      ["Gider", tl(30)],
       ["Tahsilat", tl(-100)],
     ]);
     const statement = service.statement({
@@ -182,7 +184,13 @@ describe("what was taken back", () => {
     service.takeBack(spent.id);
     service.takeBack(expense.id);
     service.reverseDepositEvent(events[0]!.id);
-    expect(reportOf(NEXT)).toEqual([["Düzeltme", tl(-8)]]);
+    // The expense's correction is money paid out that came back: net above zero.
+    expect(reportOf(NEXT).sort()).toEqual(
+      [
+        ["Düzeltme", tl(-8)],
+        ["Düzeltme", tl(3)],
+      ].sort()
+    );
     expect(service.incomeExpense({ from: NEXT, to: NEXT })).toMatchObject({
       totalIncome: tl(-8),
       totalExpense: tl(-3),

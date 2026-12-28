@@ -6,6 +6,24 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `cashDayReport` shows the money paid out beside the receipts: "Çıkan" (payments, expenses, refunds and a program's own
+  kinds of payment) and "Net", on the total row and in Excel too. "Tutar" and "Adet" are what they were. Transfers
+  between accounts, and deposits with their returns, are in none of them.
+- A question's refusal names the box it is about (`details.field`: `amount`, `counted`), where app-kit 8.31's "Düzelt" goes.
+
+### Changed
+
+- The expense, movement and transfer dialogs and the day end ask with app-kit's question: "Düzelt" is the main button and
+  goes back to the box, "Evet, yine de" writes. Pressing the same button once more is no longer the yes, and the text
+  `screens.common.askAgain` is gone. `useAccept` is called as before and shows the same question. Needs app-kit 8.31.
+
+### Fixed
+
+- The day end's printout leaves a kind's empty side blank instead of "0,00", and a program's own line of zero out.
+- A long name ran off the 80 mm receipt: words go on to the next line, only amounts keep to one.
+
 ## [3.19.0] - 2026-12-28
 
 ### Added

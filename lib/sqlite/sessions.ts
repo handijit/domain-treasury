@@ -351,7 +351,12 @@ const createSessions = (
           ),
         },
         {},
-        { accept: "large_difference", difference }
+        {
+          accept: "large_difference",
+          field: "counted",
+          accountId: account.id,
+          difference,
+        }
       );
     let differenceMovementId: CashSession["differenceMovementId"] = null;
     if (difference !== 0 && input.postDifference !== false) {

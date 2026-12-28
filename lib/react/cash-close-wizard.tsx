@@ -22,6 +22,7 @@ import {
   denominationsOf,
   formatCashDifference,
 } from "@handijitcom/domain-treasury";
+import { isServiceError, ServiceError } from "@handijitcom/data";
 import { currencyLabelOf, minorUnitOf } from "@handijitcom/tr-codes";
 import {
   Alert,
@@ -42,7 +43,6 @@ import type { ReactElement } from "react";
 
 import { Choice, TextInput } from "./fields";
 import { useTreasuryTexts } from "./provider";
-import { useAccept } from "./use-accept";
 
 /** How long the notice of a closed day offers its printout; its report prints it afterwards. */
 const PRINT_OFFER_MS = 10_000;
@@ -405,6 +405,9 @@ type TillProps = {
   onChange: (part: Partial<Entry>) => void;
 };
 
+/** The name of a till's count, by which a question about it finds the box. */
+const countName = (accountId: string): string => `counted-${accountId}`;
+
 /** One till: what it should hold, the count and, as soon as it is typed, the difference. */
 const TillCount = ({
   till,
@@ -443,6 +446,7 @@ const TillCount = ({
       {(props) => (
         <MoneyInput
           {...props}
+          name={countName(till.accountId)}
           value={entry.total}
           minorDigits={minorUnitOf(currency)}
           onChange={(total) => {
@@ -651,6 +655,9 @@ const TillFinish = ({
   );
 };
 
+/** The questions the user said yes to. */
+type Yes = { readonly accept?: string[] };
+
 /** The day is not closed without a reason for money short or over. */
 const needsNote = (till: ShownTill, entry: Entry): boolean =>
   (differenceOf(till, entry) ?? 0) !== 0;
@@ -693,7 +700,6 @@ const CashCloseWizard = ({
   const checked = useRef<readonly ShownTill[]>([]);
   /** The close was written: a second press neither reads nor writes. */
   const isClosed = useRef(false);
-  const ask = useAccept();
   // Whoever left while the close was being written stays where they went.
   const isOnScreen = useRef(false);
   useEffect(() => {
@@ -784,7 +790,23 @@ const CashCloseWizard = ({
     return null;
   };
 
-  const finish = async (): Promise<void> => {
+  /** The service's question for the wizard to ask, about the count of the till it names. */
+  const questionOf = (cause: unknown, yes: Yes): Error | null => {
+    if (!isServiceError(cause)) return null;
+    const { accept, accountId } = cause.details;
+    if (typeof accept !== "string" || yes.accept?.includes(accept) === true)
+      return null;
+    const about = [
+      accountId,
+      ...checked.current.map((till) => till.accountId),
+    ].find((id) => typeof id === "string");
+    return new ServiceError(cause.message, cause.code, {
+      details: { ...cause.details, field: countName(about as string) },
+      cause,
+    });
+  };
+
+  const finish = async (yes: Yes): Promise<void> => {
     if (isClosed.current) return;
     const counts = checked.current.map((till): CashCloseCount => {
       const entry = entryOf(till);
@@ -801,10 +823,12 @@ const CashCloseWizard = ({
       };
     });
     try {
-      await ask(counts, (yes) =>
-        yes.accept === undefined ? port.close(counts) : port.close(counts, yes)
-      );
+      await (yes.accept === undefined
+        ? port.close(counts)
+        : port.close(counts, yes));
     } catch (cause) {
+      const question = questionOf(cause, yes);
+      if (question !== null) throw question;
       const refusal = messageOf(cause, failed);
       // Money may have moved since the day was read: the figures shown are the ones refused.
       await readAgain().catch(() => undefined);
@@ -878,6 +902,7 @@ const CashCloseWizard = ({
       reads={[read]}
       isDirty={Object.keys(entries).length > 0}
       onCancel={onDone}
+      hasQuestions
       onFinish={finish}
       testId="cash-close"
     />

@@ -1,6 +1,6 @@
 import type { FieldErrors } from "@handijitcom/domain-treasury";
 import { fillText, formatPct } from "@handijitcom/app-kit";
-import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { useAcceptQuestion, WriteFormDialog } from "@handijitcom/app-kit/react";
 import { BASE_CURRENCY } from "@handijitcom/decimal";
 import type { Kurus, Pct2, Rate6 } from "@handijitcom/decimal";
 import { currencyLabelOf, minorUnitOf } from "@handijitcom/tr-codes";
@@ -16,7 +16,6 @@ import type { ReactElement } from "react";
 
 import { Choice, DateInput, TextInput, usePortSubmit } from "./fields";
 import { useTreasuryTexts } from "./provider";
-import { useAccept } from "./use-accept";
 
 /** What the dialog saves. */
 type ExpenseInput = {
@@ -75,7 +74,7 @@ const ExpenseDialog = ({
   const texts = useTreasuryTexts();
   const t = texts.screens[kind];
   const submit = usePortSubmit();
-  const ask = useAccept();
+  const ask = useAcceptQuestion();
   const [date, setDate] = useState(today);
   const [amount, setAmount] = useState<number | null>(null);
   const [accountId, setAccountId] = useState<string | null>(
@@ -115,10 +114,12 @@ const ExpenseDialog = ({
         ? {}
         : { vatRate: vatRate === NO_VAT ? null : (Number(vatRate) as Pct2) }),
     };
-    const isSaved = await submit.run(async () => {
-      await ask(input, (yes) => port.save({ ...input, ...yes }));
-      return true;
-    });
+    const isSaved = await submit.run(() =>
+      ask(async (yes) => {
+        await port.save({ ...input, ...yes });
+        return true;
+      })
+    );
     if (isSaved === true) onSaved();
   };
   return (
@@ -148,6 +149,7 @@ const ExpenseDialog = ({
             {(props) => (
               <MoneyInput
                 {...props}
+                name="amount"
                 value={amount}
                 minorDigits={minorUnitOf(currency)}
                 onChange={setAmount}

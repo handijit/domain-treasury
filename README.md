@@ -154,8 +154,8 @@ party.ledger.balance(ali).balance; // -50000: the customer has 500,00 TL with us
 - **A question** is a refusal with `details.accept`: its `message` asks, and the same input with that word in
   `accept` is the yes. An account going below zero (`INSUFFICIENT_BALANCE`) always asks; with `ask`,
   a receipt above the debt (`overDebt`) and a large difference at the day end (`largeDifference`) ask too, and a
-  day that has not come is refused (`futureDate`). The dialogs ask it, and pressing the button once more is
-  the yes; `useAccept` (`/react`) does the same in a program's own dialog, for a `ServiceError` and for
+  day that has not come is refused (`futureDate`). The dialogs ask it with app-kit's question ("Düzelt", "Evet, yine
+  de"); `useAccept` (`/react`) does the same in a program's own dialog, for a `ServiceError` and for
   app-kit's `ProgramRefusalError`.
 - **A bank statement's line** (`setStatementLine`): a movement written before the statement came,
   or through the party's ledger, is said to be that line; `null` parts them.
@@ -179,7 +179,7 @@ flow (`findTransition`, `nextStatuses`, `commonNextStatuses`), the cash count (`
 …), the refusals (`TreasuryError`, `treasuryError`, `isTreasuryError`, `TREASURY_REFUSAL_CODES`),
 the texts (`TREASURY_TEXTS`), the printed layouts (`treasuryTemplates`, `receiptPrintData`,
 `receiptLiveData`, `sessionPrintData`), the day's money for
-`@handijitcom/report` (`cashDayReport`, whose `kinds` adds a program's own movements, `collectedTodayTile`), the lines a report
+`@handijitcom/report` (`cashDayReport`: receipts, money paid out and the net, whose `kinds` adds a program's own movements to the receipts; `collectedTodayTile`), the lines a report
 counts (`countedMovementSql`, `takesBackSql`), the account record's fields
 (`ACCOUNT_FIELDS`) and the IPC bridge (`createTreasuryClient`, `createTreasuryDispatcher`,
 `TREASURY_API_METHODS`, `TREASURY_WRITE_METHODS`).
@@ -385,7 +385,7 @@ A refusal is a `TreasuryError` (data's `ServiceError`) with an ORTAK §10 `code`
 
 ## Bundle size
 
-Gzip, unminified ESM: about 23.2 kB pure, 55.8 kB `sqlite`, 22.3 kB `react`, 0.5 kB `testing`,
+Gzip, unminified ESM: about 24.1 kB pure, 58.7 kB `sqlite`, 23.4 kB `react`, 0.5 kB `testing`,
 0.7 kB stylesheet (`npm run size` holds each to a budget).
 
 ## Contributing

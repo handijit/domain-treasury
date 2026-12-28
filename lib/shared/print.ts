@@ -271,7 +271,10 @@ const sessionPrintData = (
       difference: line.reported - line.expected,
       differenceText: inWords(line.reported - line.expected),
     })),
-    lines: lines.map(({ label, amount }) => ({ label, amount })),
+    // A line the day had nothing of says nothing.
+    lines: lines
+      .filter(({ amount }) => amount !== 0)
+      .map(({ label, amount }) => ({ label, amount })),
     note: session.note ?? "",
     cashier: session.closedBy ?? "",
   };
@@ -303,8 +306,12 @@ const treasuryTemplates = (
     `<div class="hd-field${span}"><span class="hd-field__label">${label}</span><span class="hd-field__value">${value}</span></div>`;
   const field = (label: string, value: string, span = ""): string =>
     box(text(label), value, span);
-  const row = (label: string, value: string): string =>
-    `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
+  const row = (label: string, amount: string): string =>
+    `<tr><td>${label}</td><td class="num">${amount}</td></tr>`;
+  // A name goes on to the next line: only an amount (`num`) keeps to one, and a company's full
+  // title would run off the roll.
+  const said = (label: string, words: string): string =>
+    `<tr><td>${label}</td><td style="overflow-wrap: anywhere">${words}</td></tr>`;
   const words = `{{#if isLira}}<p class="hd-note">${text(p.amountInWords)}: {{amount | words}}</p>{{/if}}`;
   const signs = `<div class="hd-signs"><div><span class="hd-sign__title">{{firstSign}}</span></div><div><span class="hd-sign__title">{{secondSign}}</span></div></div>`;
   const stamp = `{{#if stamp}}<p class="hd-note"><strong>{{stamp}}</strong></p>{{/if}}`;
@@ -337,12 +344,12 @@ ${signs}
 ${stamp}
 <table class="hd-table">
 <tbody>
-${row(text(p.number), "{{number}}")}
-{{#if printed}}${row(text(p.printedReceipt), "{{printed}}")}{{/if}}
-${row(text(p.date), "{{date | day}}")}
-${row("{{partyLabel}}", '{{party | default:"–"}}')}
-${row(text(p.method), "{{method}}")}
-{{#if documentRef}}${row(text(p.documentRef), "{{documentRef}}")}{{/if}}
+${said(text(p.number), "{{number}}")}
+{{#if printed}}${said(text(p.printedReceipt), "{{printed}}")}{{/if}}
+${said(text(p.date), "{{date | day}}")}
+${said("{{partyLabel}}", '{{party | default:"–"}}')}
+${said(text(p.method), "{{method}}")}
+{{#if documentRef}}${said(text(p.documentRef), "{{documentRef}}")}{{/if}}
 {{#each cheques as cheque}}${row("{{cheque.serialNo}} {{cheque.dueDate | day}}", "{{cheque.amount | money:cheque.currency}}")}{{/each}}
 </tbody>
 </table>
@@ -365,7 +372,7 @@ ${field(p.openingCount, "{{openingCount | money:currency}}")}
   const byKind = `<table class="hd-table">
 <thead><tr><th>${text(p.movements)}</th><th class="num">${text(p.in)}</th><th class="num">${text(p.out)}</th></tr></thead>
 <tbody>
-{{#each byKind as line}}<tr><td>{{line.label}}</td><td class="num">{{line.in | amount:currency}}</td><td class="num">{{line.out | amount:currency}}</td></tr>{{/each}}
+{{#each byKind as line}}<tr><td>{{line.label}}</td><td class="num">{{#if line.in}}{{line.in | amount:currency}}{{/if}}</td><td class="num">{{#if line.out}}{{line.out | amount:currency}}{{/if}}</td></tr>{{/each}}
 <tr><td>${text(p.total)}</td><td class="num">{{totalIn | amount:currency}}</td><td class="num">{{totalOut | amount:currency}}</td></tr>
 </tbody>
 </table>`;

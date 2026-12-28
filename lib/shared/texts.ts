@@ -580,7 +580,6 @@ const TREASURY_TEXTS = {
     common: {
       failed:
         "İşlem tamamlanamadı. Yeniden deneyin; sürerse Ayarlar > Tanılama'dan destek paketini paylaşın.",
-      askAgain: "Evet ise düğmeye yeniden basın.",
       loading: "Yükleniyor…",
       retry: "Yeniden dene",
       close: "Kapat",
@@ -661,7 +660,7 @@ const TREASURY_TEXTS = {
   dayReport: {
     title: "Gün sonu kasa özeti",
     description:
-      "Kasaya ve bankaya giren tahsilat ve kaporalar, ödeme türüne göre.",
+      "Kasaya ve bankaya giren tahsilat ve kaporalar, çıkan para ve ikisinin farkı, ödeme türüne göre.",
     keywords: "kasa nakit kart havale gün sonu",
     day: "Gün",
     method: "Ödeme türü",
@@ -669,6 +668,8 @@ const TREASURY_TEXTS = {
     account: "Kasa / banka",
     party: "Müşteri",
     amount: "Tutar",
+    paidOut: "Çıkan",
+    net: "Net",
     count: "Adet",
     grouping: "Gün ve ödeme türüne göre",
   },

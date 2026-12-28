@@ -160,6 +160,111 @@ describe("the day's money for @handijitcom/report", () => {
     ).toMatchObject({ title: "Kasa", restricted: "money" });
   });
 
+  test("money paid out stands beside the receipts, and the net is what is left", () => {
+    const { db, service, ali } = setup({
+      extraMovementKinds: [
+        { id: "salary", sign: "out", manual: true, internal: false },
+      ],
+    });
+    const till = service.accountFor({ method: "cash" });
+    const bank = service.accountFor({ method: "wire_transfer" });
+    const write = (kind: string, amount: number) =>
+      service.recordMovement({
+        accountId: till.id,
+        kind,
+        amount: tl(amount),
+        date: DAY,
+        method: "cash",
+        ...(["expense", "salary"].includes(kind)
+          ? {}
+          : { partyAccountId: ali }),
+      });
+    write("collection", 11_401.5);
+    write("refund", 3_500);
+    const expense = write("expense", 200);
+    write("salary", 1_000);
+    service.takeBack(write("payment", 50).id);
+    // Money between own accounts is neither in nor out.
+    service.transfer({
+      fromAccountId: till.id,
+      toAccountId: bank.id,
+      amount: tl(5_000),
+      date: DAY,
+    });
+    const session = service.currentSession(till.id)!;
+    service.closeSession({
+      sessionId: session.id,
+      date: DAY,
+      counted: service.sessionSummary(session.id).expected,
+    });
+    service.takeBack(expense.id, { date: NEXT });
+    const report = cashDayReport({ id: "x" });
+    const read = (day: string, grouping: string | null) => {
+      const reading = readReport(db, report, {
+        grouping,
+        filters: { period: { from: day, to: day } },
+      });
+      const { totals } = reading;
+      return {
+        totals: ["amount", "paid_out", "net", "count"].map(
+          (key) => totals[key]?.value
+        ),
+        rows: [...reading.pages()]
+          .flat()
+          .map(({ values }) => [
+            values["kind_label"],
+            values["amount"],
+            values["paid_out"],
+            values["net"],
+          ]),
+      };
+    };
+    expect(read(DAY, "method").totals).toEqual([
+      tl(11_401.5),
+      tl(4_700),
+      tl(6_701.5),
+      1,
+    ]);
+    const { rows } = read(DAY, null);
+    expect(rows).toHaveLength(4);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        ["Tahsilat", tl(11_401.5), null, tl(11_401.5)],
+        ["İade", null, tl(3_500), tl(-3_500)],
+        ["Gider", null, tl(200), tl(-200)],
+        // The program's own kind, which the report has no word for.
+        ["Tediye", null, tl(1_000), tl(-1_000)],
+      ])
+    );
+    // Taken back a day later: that day less is paid out.
+    expect(read(NEXT, null).rows).toEqual([
+      [expect.any(String), null, tl(-200), tl(200)],
+    ]);
+  });
+
+  test("a deposit and its return are neither", () => {
+    const { rows } = (() => {
+      const { db, service } = setup();
+      const till = service.accountFor({ method: "cash" });
+      db.prepare(
+        `INSERT INTO treasury_movement (id, account_id, date, kind, amount, currency, rate,
+           amount_base, search, created_at, updated_at)
+         VALUES (?, ?, ?, 'deposit_refund', -5000, 'TRY', 1000000, -5000, '', ?, ?)`
+      ).run(
+        "d".repeat(36),
+        till.id,
+        DAY,
+        `${DAY}T10:00:00.000Z`,
+        `${DAY}T10:00:00.000Z`
+      );
+      return rowsOf(db, cashDayReport({ id: "x" }), {
+        grouping: null,
+        filters: { period: { from: DAY, to: DAY } },
+      });
+    })();
+    expect(rows).toEqual([]);
+  });
+
   test("the kinds a program adds are lines of their own", () => {
     const { db, service, ali } = setup({
       extraMovementKinds: [

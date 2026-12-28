@@ -448,6 +448,7 @@ const createContext = (
         {},
         {
           accept: "insufficient_balance",
+          field: "amount",
           accountId: target.id,
           balance: target.balance,
           needed: -input.amount,
@@ -552,7 +553,7 @@ const createContext = (
             over: money(over, target.currency),
           },
           {},
-          { accept: "over_debt", debt, over }
+          { accept: "over_debt", field: "amount", debt, over }
         );
     }
     const foreign = target.currency !== BASE_CURRENCY;
