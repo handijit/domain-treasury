@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.20.1] - 2026-12-28
+
 ### Added
 
 - `receiptPrintData(data, { purpose, partyPhone, about })`: a receipt says what the money is for in one line ("Ne için":
