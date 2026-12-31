@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.21.2] - 2026-12-31
+
+### Fixed
+
+- The day end says the expenses as a share of what went out ("Bunun masrafı", set in under "Çıkan"); they read as an
+  amount of their own, taken from the till a second time. The totals are what they were.
+- The question asked before more is paid than an account holds names it alone: "“Kasa” içinde … var, … çıkıyor; eksiye
+  düşer". It called a till an account ("hesap").
+
 ## [3.21.1] - 2026-12-28
 
 ### Fixed

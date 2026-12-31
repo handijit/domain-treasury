@@ -410,7 +410,9 @@ describe("the movement dialog", () => {
     await screen.findByText("Merkez kasa (TL)");
     type(/^Tutar/, "5.000");
     click(s.movement.save);
-    expect(await screen.findByText(/hesap eksiye düşer/)).toBeTruthy();
+    expect(
+      await screen.findByText(/” içinde .+ çıkıyor; eksiye düşer/)
+    ).toBeTruthy();
     const empty = screenWorld();
     const none = { ...empty.client, listAccounts: () => Promise.resolve([]) };
     mount(<MovementDialog isOpen kind="income" onClose={() => undefined} />, {

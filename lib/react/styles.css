@@ -21,6 +21,11 @@
   min-width: 0;
 }
 
+/* A row that is a share of the one above it (the day end's expenses under what went out). */
+.hd-treasury-share {
+  padding-inline-start: var(--hd-space-4);
+}
+
 /* One of several tills: its name, what it should hold, the count and the difference in a row. */
 .hd-treasury-till {
   display: flex;

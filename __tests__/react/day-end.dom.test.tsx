@@ -287,7 +287,13 @@ describe("the day end on one screen", () => {
         onDone={onDone}
       />
     );
-    expect(await screen.findByText(t.cashClose.expenses)).toBeTruthy();
+    // The expenses are a share of what went out: said right under it, set in.
+    const share = await screen.findByText("Bunun masrafı");
+    expect(share.className).toBe("hd-treasury-share");
+    const rows = [...document.querySelectorAll("dl")]
+      .map((list) => list.textContent)
+      .join("");
+    expect(rows).toMatch(/Çıkan50,00 TLBunun masrafı50,00 TL/);
     expect(screen.getByText(/^1\.000,00 TL · /)).toBeTruthy();
     expect(screen.getByText("Dağıtılan bahşiş")).toBeTruthy();
     expect(screen.queryByText(t.cashClose.sales)).toBeNull();

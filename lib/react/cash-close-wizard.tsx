@@ -360,10 +360,15 @@ const TillMoney = ({
                 { term: t.in, description: money(summary.totalIn) },
                 { term: t.out, description: money(summary.totalOut) },
               ]),
-          // Part of what went out, named because it is what a count is checked against.
+          // Part of what went out, not an amount of its own: it stands under it, set in.
           ...(spent === 0
             ? []
-            : [{ term: t.expenses, description: money(asKurus(spent)) }]),
+            : [
+                {
+                  term: <span className="hd-treasury-share">{t.expenses}</span>,
+                  description: money(asKurus(spent)),
+                },
+              ]),
           // In the till when the day began, and no longer the program's: it is not expected.
           ...(removed === undefined
             ? []

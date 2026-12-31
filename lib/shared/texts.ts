@@ -124,7 +124,7 @@ const TREASURY_TEXTS = {
     DUPLICATE_CODE:
       "“{code}” kodu başka bir hesapta kullanılıyor. Başka bir kod yazın.",
     INSUFFICIENT_BALANCE:
-      "“{name}” hesabında {balance} var, {needed} çıkıyor; hesap eksiye düşer. Yine de kaydedilsin mi?",
+      "“{name}” içinde {balance} var, {needed} çıkıyor; eksiye düşer. Yine de kaydedilsin mi?",
     OVER_DEBT:
       "Borcu {debt}, alınan para {over} fazla. Fazlası alacağı olarak yazılsın mı?",
     LARGE_DIFFERENCE:
@@ -469,7 +469,7 @@ const TREASURY_TEXTS = {
       opening: "Açılış",
       in: "Giren",
       out: "Çıkan",
-      expenses: "Masraflar",
+      expenses: "Bunun masrafı",
       removed: "Silinen kayıtlar",
       expected: "Kasada olması gereken",
       count: "Sayım",
